@@ -1,0 +1,41 @@
+{
+  "name": "@cartela/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./languages": "./src/languages.ts",
+    "./allergens": "./src/allergens.ts",
+    "./slug": "./src/slug.ts",
+    "./translations": "./src/translations.ts",
+    "./business": "./src/business.ts",
+    "./common": "./src/common.ts",
+    "./roles": "./src/roles.ts",
+    "./images": "./src/images.ts",
+    "./errors": "./src/errors.ts",
+    "./auth": "./src/auth.ts",
+    "./api-routes": "./src/api-routes.ts",
+    "./qr": "./src/qr.ts",
+    "./schemas": "./src/schemas/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^4.1.12"
+  }
+}

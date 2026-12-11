@@ -1,0 +1,40 @@
+/*
+ * Carta pública. La maquetación va con utilidades de Tailwind y tokens de shadcn en los
+ * componentes; aquí solo queda lo que no se puede expresar bien con clases.
+ * El color del negocio está en ./menu-colors.css.
+ */
+@import "./menu-colors.css";
+
+html:has(.pm-nav) {
+  /* Alto de la barra de categorías (44 + 2 × 8 de padding + 1 de borde) + 8: el título no queda tapado al saltar. */
+  scroll-padding-top: 69px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.pm) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Filas con desplazamiento horizontal (categorías e idiomas) sin barra visible. */
+.pm-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.pm-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Desvanece el borde derecho para indicar que hay más contenido (sin tapar nada: es una máscara). */
+.pm-fade-end {
+  mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+}
+
+/* Desvanece el borde izquierdo cuando hay contenido escondido a la izquierda (`data-scrolled`, lo pone MenuEnhancements). */
+.pm-fade-start[data-scrolled] {
+  mask-image: linear-gradient(to right, transparent, black 1.5rem);
+}
+.pm-fade-start.pm-fade-end[data-scrolled] {
+  mask-image: linear-gradient(to right, transparent, black 1.5rem, black calc(100% - 1.5rem), transparent);
+}

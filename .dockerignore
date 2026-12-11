@@ -1,0 +1,27 @@
+# Contexto de build de la imagen de la API (docker compose / apps/api/Dockerfile usan la raíz).
+# Solo hace falta el manifiesto del workspace, packages/shared y apps/api.
+**/node_modules
+**/dist
+**/coverage
+**/.next
+**/*.tsbuildinfo
+.git
+.data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+# Nunca secretos en la imagen.
+**/.env
+**/.env.*
+!**/.env.example
+
+# La web no forma parte de la imagen (solo su package.json, por el lockfile del workspace).
+apps/web/*
+!apps/web/package.json
+
+apps/api/test
+design
+docs
+specs
+supabase

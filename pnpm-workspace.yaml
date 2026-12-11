@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependencias con scripts de instalación que se ignoran (no hacen falta: usan binarios precompilados).
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
+
+# Dependencias que sí deben ejecutar su script de instalación:
+# - better-sqlite3 y @node-rs/argon2: binarios nativos de apps/api.
+# - esbuild (tsup, tsx, vite/vitest): su postinstall comprueba o instala el binario de la plataforma.
+onlyBuiltDependencies:
+  - better-sqlite3
+  - "@node-rs/argon2"
+  - esbuild

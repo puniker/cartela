@@ -1,0 +1,20 @@
+"use client";
+
+import { RotateCwIcon } from "lucide-react";
+
+import { StatusAlert } from "@/components/common/status-alert";
+import { Button } from "@/components/ui/button";
+
+export default function MenuEditorError({ retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <StatusAlert tone="error" title="No hemos podido cargar la carta">
+        Comprueba la conexión e inténtalo otra vez.
+      </StatusAlert>
+      <Button variant="outline" onClick={() => retry()}>
+        <RotateCwIcon aria-hidden="true" />
+        Reintentar
+      </Button>
+    </div>
+  );
+}

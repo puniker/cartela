@@ -1,0 +1,78 @@
+# Cartela: API (Fastify + SQLite) y migraciones (Flyway). La web va en Vercel.
+#
+#   cp apps/api/.env.example apps/api/.env      # y rellena los valores
+#   docker compose up -d --build                # volumes-init → flyway (migrate) → api
+#   docker compose run --rm flyway migrate      # solo migraciones (= pnpm --filter @cartela/api db:migrate)
+#
+# Volúmenes con nombre: cartela_db (SQLite) y cartela_files (logos y fotos). Copia de
+# seguridad: snapshot de ambos volúmenes (o `sqlite3 .backup` + ficheros).
+name: cartela
+
+services:
+  # One-shot: deja los volúmenes propiedad del uid 1000 (usuario `node` de la API), con el
+  # que también corre Flyway, para que la API pueda escribir la BD y sus ficheros -wal/-shm.
+  volumes-init:
+    image: flyway/flyway:11.20.3
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown 1000:1000 /data/db /data/files && chmod 0750 /data/db /data/files"]
+    volumes:
+      - cartela_db:/data/db
+      - cartela_files:/data/files
+    restart: "no"
+
+  # One-shot: aplica apps/api/db/migrations/V*__*.sql (el driver sqlite-jdbc viene en la imagen).
+  flyway:
+    image: flyway/flyway:11.20.3
+    user: "1000:1000"
+    command: ["migrate"]
+    environment:
+      FLYWAY_URL: jdbc:sqlite:/data/db/cartela.db
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+    volumes:
+      - ./apps/api/db/migrations:/flyway/sql:ro
+      - cartela_db:/data/db
+    depends_on:
+      volumes-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: cartela-api:local
+    env_file:
+      - path: apps/api/.env
+        required: true
+    environment:
+      # Rutas fijas dentro del contenedor (coinciden con los volúmenes).
+      DATABASE_PATH: /data/db/cartela.db
+      STORAGE_DIR: /data/files
+      HOST: 0.0.0.0
+      PORT: "4000"
+    ports:
+      - "4000:4000"
+    volumes:
+      - cartela_db:/data/db
+      - cartela_files:/data/files
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  cartela_db:
+    name: cartela_db
+  cartela_files:
+    name: cartela_files
