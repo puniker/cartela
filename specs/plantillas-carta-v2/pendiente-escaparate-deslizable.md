@@ -11,8 +11,11 @@ para retomarlo más adelante. **No está revisado ni terminado.**
 - `apps/web/src/components/public-menu/templates/deslizable/`: fichas de plato a pantalla completa con scroll-snap
   horizontal, pestañas de categorías, «Ver en lista» y paleta oscura fija. JS propio ~3,3 KB gzip; se estaba quitando
   `cn` de la isla para no arrastrar `tailwind-merge` al bundle de la carta.
-- `apps/api/db/migrations/V5__menu_templates_v2.sql`: alta de las dos plantillas en el catálogo (gratuitas,
-  posiciones 4 y 5; pizarra y terraza a 6 y 7). **Renumerar** al retomarlo si `main` ya tiene una V5.
+- `specs/plantillas-carta-v2/menu_templates_v2.sql`: alta de las dos plantillas en el catálogo (gratuitas,
+  posiciones 4 y 5; pizarra y terraza a 6 y 7). Se sacó de `apps/api/db/migrations/` porque chocaba con
+  `V5__rediseno_v4.sql` (Flyway no admite dos V5). Al retomarlo, moverla a las migraciones con el siguiente número libre.
+- Las dos carpetas están excluidas del typecheck en `apps/web/tsconfig.json` mientras sigan aparcadas: quitar la
+  exclusión al retomarlas.
 - `manifest.ts` de cada carpeta: lo creó la tarea del sistema de plantillas escalable; revisar contra el contrato
   final de manifiestos de `main`.
 

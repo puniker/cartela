@@ -46,7 +46,7 @@ describe("getVisitStatsOrNull: errores de la API", () => {
   });
 
   it("devuelve null cuando la API responde 403", async () => {
-    apiFetch.mockRejectedValue(new ApiError(403, "forbidden"));
+    apiFetch.mockRejectedValue(new ApiError(403, "not_owner"));
     await expect(getVisitStatsOrNull(BID)).resolves.toBeNull();
   });
 
