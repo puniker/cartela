@@ -1,0 +1,120 @@
+/*
+ * Escaparate: vistas a pantalla completa (categoría y ficha de plato). Spec §7.2 y §7.8.
+ *
+ * Estado:
+ * - Sin JS (o antes de hidratar): la vista abierta es la del hash, con `:target`.
+ * - Con la isla (`.pm-esc[data-esc-ready]`): la abre `data-open`. `:target` deja de contar,
+ *   porque `history.pushState` no lo actualiza y quedaría apuntando a una vista ya cerrada.
+ * Las vistas cerradas van con `display: none`: así sus fotos perezosas no se descargan.
+ * La maquetación (flex-col, colores…) va en clases; aquí no se pone `display` en otro sitio.
+ */
+
+.pm-esc-view {
+  display: none;
+}
+
+.pm-esc:not([data-esc-ready]) .pm-esc-view:target,
+.pm-esc[data-esc-ready] .pm-esc-view[data-open] {
+  display: flex;
+}
+
+/* Fondo bloqueado mientras hay una vista abierta (sin JS también). */
+html:has(.pm-esc:not([data-esc-ready]) .pm-esc-view:target),
+html:has(.pm-esc[data-esc-ready] .pm-esc-view[data-open]) {
+  overflow: hidden;
+}
+
+/* Sin salto de la portada al quitar la barra de scroll en escritorio. */
+html:has(.pm-esc) {
+  scrollbar-gutter: stable;
+}
+
+/*
+ * Transiciones: la categoría entra desde la derecha y la ficha sube desde abajo, como en una
+ * app. `allow-discrete` mantiene la vista pintada mientras sale; `@starting-style` da el punto
+ * de partida al entrar. Navegadores sin soporte: cambio instantáneo.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .pm-esc-view {
+    transition:
+      transform 360ms cubic-bezier(0.32, 0.72, 0, 1),
+      display 360ms allow-discrete;
+  }
+
+  .pm-esc-cat {
+    transform: translateX(100%);
+  }
+
+  .pm-esc-dish {
+    transform: translateY(100%);
+  }
+
+  .pm-esc:not([data-esc-ready]) .pm-esc-view:target,
+  .pm-esc[data-esc-ready] .pm-esc-view[data-open] {
+    transform: none;
+  }
+
+  @starting-style {
+    .pm-esc:not([data-esc-ready]) .pm-esc-cat:target,
+    .pm-esc[data-esc-ready] .pm-esc-cat[data-open] {
+      transform: translateX(100%);
+    }
+
+    .pm-esc:not([data-esc-ready]) .pm-esc-dish:target,
+    .pm-esc[data-esc-ready] .pm-esc-dish[data-open] {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Pulsación de tarjetas y filas. */
+  .pm-esc-press {
+    transition: transform 160ms ease-out;
+  }
+  .pm-esc-press:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Movimiento reducido: sin desplazamiento ni escala, solo un fundido breve. */
+@media (prefers-reduced-motion: reduce) {
+  .pm-esc-view {
+    opacity: 0;
+    transition:
+      opacity 150ms linear,
+      display 150ms allow-discrete;
+  }
+
+  .pm-esc:not([data-esc-ready]) .pm-esc-view:target,
+  .pm-esc[data-esc-ready] .pm-esc-view[data-open] {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .pm-esc:not([data-esc-ready]) .pm-esc-view:target,
+    .pm-esc[data-esc-ready] .pm-esc-view[data-open] {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+ * Título pequeño de la barra de una categoría: aparece al desplazar, cuando el título grande
+ * sale de la pantalla (solo opacidad, válido con movimiento reducido). Sin soporte de
+ * animaciones por scroll se ve siempre.
+ */
+@supports (animation-timeline: scroll()) {
+  .pm-esc-bar-title {
+    animation: pm-esc-reveal linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 7rem 10rem;
+  }
+}
+
+@keyframes pm-esc-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
