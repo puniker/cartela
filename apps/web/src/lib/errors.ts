@@ -57,6 +57,12 @@ export const ERROR_MESSAGES = {
   oauth_failed: "No se ha podido iniciar sesión con Google. Inténtalo de nuevo o entra con tu email.",
   rate_limited: "Has hecho demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
   validation_failed: "Revisa los datos del formulario.",
+  ai_unavailable: "No hemos podido leer la carta ahora mismo. Inténtalo de nuevo en unos minutos.",
+  import_nothing_found:
+    "No hemos encontrado platos en las fotos. Prueba con fotos más nítidas, con buena luz y que enseñen la carta entera.",
+  import_too_many_images: "Puedes subir hasta 6 fotos.",
+  import_too_large:
+    "La carta es demasiado grande para importarla de una vez (máximo 40 categorías y 400 platos). Quita algunas e inténtalo de nuevo.",
   forbidden_client: "El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.",
   not_found: "No se ha encontrado el elemento o no tienes acceso a él.",
   internal: GENERIC_ERROR,

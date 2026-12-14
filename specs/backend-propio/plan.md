@@ -120,6 +120,7 @@ Roles: `admin` (antes `owner`) y `staff` (previsto, no se puede crear todavía).
 |---|---|---|
 | `business:read` (ver negocio, QR) | ✓ | ✓ |
 | `menu:read`, `menu:write` (categorías, platos, alérgenos, fotos, disponibilidad, orden, duplicar platos y el reinicio diario de agotados) | ✓ | ✓ |
+| `menu:import` (importar la carta desde fotos con IA; **sustituye** toda la carta) | ✓ | ✗ |
 | `qr:write` (guardar el diseño del QR; leerlo usa `business:read`) | ✓ | ✓ |
 | `visits:read` (cifras agregadas de visitas de la carta) | ✓ | ✓ |
 | `business:update` (ajustes, slug, logo, plantilla, color, idiomas, publicación) | ✓ | ✗ |
@@ -273,6 +274,12 @@ Contraseñas: mínimo 8 caracteres (`MIN_PASSWORD_LENGTH` en `shared`), máximo 
 | `DELETE /v1/businesses/:businessId/dishes/:dishId` | — | `204` (borra su foto) |
 | `PUT /v1/businesses/:businessId/categories/:categoryId/dishes/order` | `{ ids }` | `204`. `invalid_ids`, `category_not_found` |
 
+**Importar la carta desde fotos** 🔒 (permiso `menu:import`, solo admin; `docs/features/importar-carta-foto-ia/`)
+| Método y ruta | Body | Respuesta / errores |
+|---|---|---|
+| `POST /v1/businesses/:businessId/menu/import/proposal` | `multipart/form-data` con 1–6 campos `images` (PNG, JPEG o WebP por su firma real, ≤ 5 MB cada una) | `200 ImportProposal` = `{ language, categories: [{ name, dishes: [{ name, description \| null, price_cents \| null, allergens }] }], truncated }`. **Solo lectura**: no escribe en BD ni en `FileStorage` (las fotos viven en memoria). Llama al puerto `AiMenuReader` (adaptador HTTP: `fetch` a `${AI_BASE_URL}/chat/completions`, imágenes como `data:` URL base64, `Authorization: Bearer AI_API_KEY`, modelo `AI_MODEL`, timeout 60 s con `AbortController`, sin reintentos) y normaliza: espacios recortados, nombres ≤ 150 y descripciones ≤ 1000, platos sin nombre y categorías vacías fuera, alérgenos únicos y del catálogo de 14, `language` desconocido → `es`, varios precios → el primero en `price_cents` y el resto al final de la descripción («Otros precios: …»), máx. 40 categorías y 400 platos (`truncated`). Rate limit propio `importProposal` (6 por 10 min por IP). Errores: `not_owner` (staff), `not_member`, `validation_failed` (sin fotos), `import_too_many_images`, `invalid_image_type`, `image_too_large`, `import_nothing_found` (422), `ai_unavailable` (502: red, no 2xx, no JSON, forma inválida, timeout o IA sin configurar), `rate_limited` |
+| `POST /v1/businesses/:businessId/menu/import` | `{ language, confirm_replace: true, categories: [{ name, dishes: [{ name, description, price_cents, allergens }] }] }` (`importRequestSchema`) | `201 { categories_deleted, dishes_deleted, categories_created, dishes_created }`. **Sustituye toda la carta del negocio** en una transacción (todo o nada): borra todas sus categorías (platos y `dish_allergens` en cascada), crea las recibidas con `position` desde 0, `is_visible = 1`, `is_available = 1`, sin fusionar por nombre, y añade `language` a `enabled_languages` si faltaba. Con `language ≠ es` el texto se guarda en ese idioma y se copia en `es` (base provisional). Después del commit borra de `FileStorage` las fotos de los platos eliminados (silencioso: si falla no se revierte). Sin `confirm_replace: true` → `validation_failed`; más de 40 categorías o 400 platos → `import_too_large` (413) sin tocar nada; `invalid_allergen`. Todo filtrado por `business_id` |
+
 **QR** 🔒 (`specs/qr-personalizable/spec.md`)
 | Método y ruta | Permiso | Body | Respuesta / errores |
 |---|---|---|---|
@@ -303,7 +310,7 @@ Límites (en `shared`): logo 2 MB, foto de plato 5 MB; tipos `image/png`, `image
 
 Se conservan todos los `hint` actuales que siguen teniendo sentido y se añaden los de auth/subidas:
 
-`not_authenticated`, `not_owner` (sin permiso; se mantiene el código por compatibilidad), `not_member`, `invalid_name`, `invalid_location`, `invalid_email`, `slug_taken`, `slug_invalid`, `slug_reserved`, `premium_template`, `template_not_found`, `invalid_languages`, `invalid_color`, `invalid_font`, `invalid_price`, `translations_invalid`, `invalid_ids`, `category_not_found`, `dish_not_found`, `invalid_allergen`, `invalid_qr_design`, `invalid_qr_title`, `qr_low_contrast`, `invalid_path`, `invalid_image_type`, `image_too_large`, `upload_invalid`, `invalid_credentials`, `email_not_confirmed`, `weak_password`, `token_invalid`, `oauth_unavailable`, `oauth_failed`, `rate_limited`, `validation_failed`, `forbidden_client` (falta/incorrecta la internal key), `not_found`, `internal`.
+`not_authenticated`, `not_owner` (sin permiso; se mantiene el código por compatibilidad), `not_member`, `invalid_name`, `invalid_location`, `invalid_email`, `slug_taken`, `slug_invalid`, `slug_reserved`, `premium_template`, `template_not_found`, `invalid_languages`, `invalid_color`, `invalid_font`, `invalid_price`, `translations_invalid`, `invalid_ids`, `category_not_found`, `dish_not_found`, `invalid_allergen`, `invalid_qr_design`, `invalid_qr_title`, `qr_low_contrast`, `invalid_path`, `invalid_image_type`, `image_too_large`, `upload_invalid`, `invalid_credentials`, `email_not_confirmed`, `weak_password`, `token_invalid`, `oauth_unavailable`, `oauth_failed`, `rate_limited`, `validation_failed`, `ai_unavailable` (502), `import_nothing_found` (422), `import_too_many_images` (400), `import_too_large` (413), `forbidden_client` (falta/incorrecta la internal key), `not_found`, `internal`.
 
 Los de invitaciones (`already_member`, `invitation_*`, `email_mismatch`) se quedan reservados para cuando vuelva el equipo; no se emiten ahora.
 
@@ -363,7 +370,7 @@ Contrato completo, privacidad y qué cuenta como visita en `specs/visitas/spec.m
 
 ## 9. Variables de entorno
 
-`apps/api/.env.example`: `NODE_ENV`, `HOST=0.0.0.0`, `PORT=4000`, `LOG_LEVEL`, `DATABASE_PATH=/data/db/cartela.db`, `STORAGE_DIR=/data/files`, `API_PUBLIC_URL` (URL pública HTTPS de la API, para `upload_url`), `WEB_BASE_URL` (enlaces de email y `redirect_uri`), `CORS_ORIGINS` (lista separada por comas; por defecto `WEB_BASE_URL`), `API_INTERNAL_SECRET` (≥ 32 caracteres), `TRUST_PROXY` (p. ej. `1` o la IP del proxy del NAS), `SESSION_TTL_DAYS=30`, `RESEND_API_KEY?`, `EMAIL_FROM?`, `EMAIL_OUTBOX_DIR?` (solo dev/test), `GOOGLE_CLIENT_ID?`, `GOOGLE_CLIENT_SECRET?`, `WEB_REVALIDATE_URL?` (webhook de revalidación de la carta; por defecto `${WEB_BASE_URL}/api/revalidate`), `DAILY_RESET_JOB_ENABLED?` (`true` por defecto).
+`apps/api/.env.example`: `NODE_ENV`, `HOST=0.0.0.0`, `PORT=4000`, `LOG_LEVEL`, `DATABASE_PATH=/data/db/cartela.db`, `STORAGE_DIR=/data/files`, `API_PUBLIC_URL` (URL pública HTTPS de la API, para `upload_url`), `WEB_BASE_URL` (enlaces de email y `redirect_uri`), `CORS_ORIGINS` (lista separada por comas; por defecto `WEB_BASE_URL`), `API_INTERNAL_SECRET` (≥ 32 caracteres), `TRUST_PROXY` (p. ej. `1` o la IP del proxy del NAS), `SESSION_TTL_DAYS=30`, `RESEND_API_KEY?`, `EMAIL_FROM?`, `EMAIL_OUTBOX_DIR?` (solo dev/test), `GOOGLE_CLIENT_ID?`, `GOOGLE_CLIENT_SECRET?`, `WEB_REVALIDATE_URL?` (webhook de revalidación de la carta; por defecto `${WEB_BASE_URL}/api/revalidate`), `DAILY_RESET_JOB_ENABLED?` (`true` por defecto), `AI_BASE_URL?`, `AI_API_KEY?` y `AI_MODEL?` (IA de «Importar desde foto»; si falta alguna, la propuesta responde `ai_unavailable`; la clave solo vive en la API, nunca en la web).
 
 `apps/web/.env.example`: `API_URL` (solo servidor; URL de la API vista desde Next), `API_INTERNAL_SECRET` (solo servidor, el mismo valor), `NEXT_PUBLIC_API_PUBLIC_URL` (imágenes), `NEXT_PUBLIC_SITE_URL`. Desaparecen todas las `NEXT_PUBLIC_SUPABASE_*`. `RESEND_API_KEY`/`EMAIL_FROM` pasan a la API (la web ya no envía emails: las invitaciones están fuera de alcance).
 

@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "business:update",
   "menu:read",
   "menu:write",
+  "menu:import",
   "qr:write",
   "visits:read",
   "team:manage",
@@ -19,7 +20,7 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS = {
-  admin: ["business:read", "business:update", "menu:read", "menu:write", "qr:write", "visits:read", "team:manage"],
+  admin: ["business:read", "business:update", "menu:read", "menu:write", "menu:import", "qr:write", "visits:read", "team:manage"],
   staff: ["business:read", "menu:read", "menu:write", "qr:write", "visits:read"],
 } as const satisfies Record<MemberRole, readonly Permission[]>;
 

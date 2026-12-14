@@ -30,6 +30,8 @@ export const API_ROUTE_PATTERNS = {
   businessVisits: "/v1/businesses/:businessId/visits",
 
   businessMenu: "/v1/businesses/:businessId/menu",
+  menuImportProposal: "/v1/businesses/:businessId/menu/import/proposal",
+  menuImport: "/v1/businesses/:businessId/menu/import",
   categories: "/v1/businesses/:businessId/categories",
   categoriesOrder: "/v1/businesses/:businessId/categories/order",
   category: "/v1/businesses/:businessId/categories/:categoryId",
@@ -113,6 +115,8 @@ export const apiRoutes = {
   },
 
   businessMenu: (businessId: string) => buildPath(p.businessMenu, { businessId }),
+  menuImportProposal: (businessId: string) => buildPath(p.menuImportProposal, { businessId }),
+  menuImport: (businessId: string) => buildPath(p.menuImport, { businessId }),
   categories: (businessId: string) => buildPath(p.categories, { businessId }),
   categoriesOrder: (businessId: string) => buildPath(p.categoriesOrder, { businessId }),
   category: (businessId: string, categoryId: string) => buildPath(p.category, { businessId, categoryId }),

@@ -12,7 +12,7 @@ describe("códigos de error", () => {
       "qr_low_contrast", "invalid_path", "invalid_image_type",
       "image_too_large", "upload_invalid", "invalid_credentials", "email_not_confirmed", "weak_password",
       "token_invalid", "oauth_unavailable", "oauth_failed", "rate_limited", "validation_failed",
-      "forbidden_client", "not_found", "internal",
+      "ai_unavailable", "import_nothing_found", "import_too_many_images", "import_too_large", "forbidden_client", "not_found", "internal",
     ]);
   });
 
@@ -28,6 +28,10 @@ describe("códigos de error", () => {
     expect(ERROR_HTTP_STATUS.account_exists_unverified).toBe(409);
     expect(ERROR_HTTP_STATUS.rate_limited).toBe(429);
     expect(ERROR_HTTP_STATUS.internal).toBe(500);
+    expect(ERROR_HTTP_STATUS.ai_unavailable).toBe(502);
+    expect(ERROR_HTTP_STATUS.import_nothing_found).toBe(422);
+    expect(ERROR_HTTP_STATUS.import_too_many_images).toBe(400);
+    expect(ERROR_HTTP_STATUS.import_too_large).toBe(413);
     expect(ERROR_HTTP_STATUS.invalid_qr_design).toBe(400);
     expect(ERROR_HTTP_STATUS.invalid_qr_title).toBe(400);
     expect(ERROR_HTTP_STATUS.qr_low_contrast).toBe(400);

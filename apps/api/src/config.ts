@@ -65,6 +65,9 @@ const envSchema = z
     EMAIL_OUTBOX_DIR: optionalString,
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
+    AI_BASE_URL: z.preprocess(emptyToUndefined, httpUrl.optional()),
+    AI_API_KEY: optionalString,
+    AI_MODEL: optionalString,
     DOCS_ENABLED: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).optional()),
     DOCS_USER: optionalString,
     DOCS_PASSWORD: optionalString,
@@ -120,6 +123,8 @@ export type AppConfig = {
   resend: { apiKey: string; from: string } | null;
   emailOutboxDir: string | null;
   google: { clientId: string; clientSecret: string } | null;
+  /** IA para importar la carta desde fotos; `null` si falta alguna de las tres variables. */
+  ai: { baseUrl: string; apiKey: string; model: string } | null;
   /** OpenAPI en `/docs`; con `credentials`, protegida con HTTP Basic (obligatorio en producción). */
   docs: { enabled: boolean; credentials: { user: string; password: string } | null };
 };
@@ -158,6 +163,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
         ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
         : null,
+    ai: e.AI_BASE_URL && e.AI_API_KEY && e.AI_MODEL ? { baseUrl: e.AI_BASE_URL, apiKey: e.AI_API_KEY, model: e.AI_MODEL } : null,
     docs: {
       enabled: docsEnabled(e),
       credentials: e.DOCS_USER && e.DOCS_PASSWORD ? { user: e.DOCS_USER, password: e.DOCS_PASSWORD } : null,

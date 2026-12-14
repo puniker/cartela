@@ -16,6 +16,7 @@ import { registerCatalogRoutes } from "./routes/catalog";
 import { registerFileRoutes } from "./routes/files";
 import { registerHealthRoutes } from "./routes/health";
 import { registerMenuRoutes } from "./routes/menu";
+import { registerMenuImportRoutes } from "./routes/menu-import";
 import { registerPublicRoutes } from "./routes/public";
 import { registerQrRoutes } from "./routes/qr";
 import { registerUploadRoutes } from "./routes/uploads";
@@ -74,6 +75,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   registerAuthRoutes(app, options.useCases, rateLimits);
   registerBusinessRoutes(app, options.useCases);
   registerMenuRoutes(app, options.useCases);
+  await registerMenuImportRoutes(app, options.useCases, rateLimits);
   registerQrRoutes(app, options.useCases);
   registerVisitRoutes(app, options.useCases, rateLimits);
   await registerUploadRoutes(app, options.useCases, { corsOrigins: options.config.corsOrigins, limits: rateLimits });

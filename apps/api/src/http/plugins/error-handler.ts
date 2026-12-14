@@ -44,6 +44,10 @@ export function toErrorResponse(error: unknown, request: FastifyRequest): ErrorR
       return isUploadRoute(request)
         ? respond("image_too_large", "El fichero supera el tamaño máximo.")
         : respond("validation_failed", "El cuerpo de la petición es demasiado grande.");
+    case "FST_REQ_FILE_TOO_LARGE":
+      return respond("image_too_large", "Una foto supera el tamaño máximo.");
+    case "FST_FILES_LIMIT":
+      return respond("import_too_many_images", "Demasiadas fotos.");
     case "FST_ERR_CTP_INVALID_MEDIA_TYPE":
       return isUploadRoute(request)
         ? respond("invalid_image_type", "Tipo de fichero no admitido.")

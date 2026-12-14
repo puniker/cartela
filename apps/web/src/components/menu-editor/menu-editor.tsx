@@ -1,7 +1,7 @@
 "use client";
 
 import type { AppLanguage } from "@cartela/shared/languages";
-import { ArrowUpDownIcon, CheckIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { ArrowUpDownIcon, CameraIcon, CheckIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { CategoryDialog } from "./category-dialog";
 import { CategoryMenu } from "./category-menu";
 import { DishRow } from "./dish-row";
+import { ImportDialog } from "./import-dialog";
 import { chipClasses, chipCountClasses, FilterChips } from "./filter-chips";
 import { DragHandle, sortableRowClasses } from "./reorder-controls";
 import { SearchField } from "./search-field";
@@ -55,6 +56,8 @@ export type MenuEditorProps = {
   notice?: string | null;
   /** Categoría elegida al entrar (`?categoria=`). */
   initialCategoryId?: string | null;
+  /** «Importar desde foto» (permiso `menu:import`: solo admin). Con `false` no se pinta nada. */
+  canImport?: boolean;
 };
 
 type DialogState = { categoryId: string | null } | null;
@@ -73,6 +76,7 @@ export function MenuEditor({
   untranslatedCount,
   notice,
   initialCategoryId,
+  canImport = false,
 }: MenuEditorProps) {
   const { menu, run, setAvailability } = useMenuState(businessId, categories);
   const [query, setQuery] = useState("");
@@ -81,6 +85,7 @@ export function MenuEditor({
   const [sorting, setSorting] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -189,6 +194,17 @@ export function MenuEditor({
       }
       actions={
         <>
+          {canImport ? (
+            <Button
+              variant="neutral"
+              size="icon"
+              className="md:hidden"
+              aria-label="Importar desde foto"
+              onClick={() => setImportOpen(true)}
+            >
+              <CameraIcon aria-hidden="true" />
+            </Button>
+          ) : null}
           {menu.length > 0 ? (
             <>
               <Button
@@ -223,6 +239,12 @@ export function MenuEditor({
                 <ArrowUpDownIcon aria-hidden="true" />
               </Button>
             </>
+          ) : null}
+          {canImport ? (
+            <Button variant="secondary" className="max-md:hidden" onClick={() => setImportOpen(true)}>
+              <CameraIcon aria-hidden="true" />
+              Importar desde foto
+            </Button>
           ) : null}
           <Button asChild variant="secondary" className="max-md:hidden">
             <Link href={CUSTOMER_PREVIEW_PATH}>
@@ -268,14 +290,33 @@ export function MenuEditor({
     />
   );
 
+  const importDialog = canImport ? (
+    <ImportDialog
+      businessId={businessId}
+      open={importOpen}
+      onOpenChange={setImportOpen}
+      allergens={allergens}
+      enabledLanguages={languages}
+      currentCounts={{ categories: menu.length, dishes: allDishes.length }}
+      onImported={() => {
+        setSelectedId(null);
+        window.history.replaceState(null, "", MENU_PATH);
+      }}
+    />
+  ) : null;
+
   if (menu.length === 0) {
     return (
       <div className="flex flex-col gap-6">
         {header}
         {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
         {tabs}
-        <EmptyMenu onCreate={() => setDialog({ categoryId: null })} />
+        <EmptyMenu
+          onCreate={() => setDialog({ categoryId: null })}
+          onImport={canImport ? () => setImportOpen(true) : undefined}
+        />
         {categoryDialog}
+        {importDialog}
       </div>
     );
   }
@@ -397,12 +438,13 @@ export function MenuEditor({
       ) : null}
 
       {categoryDialog}
+      {importDialog}
     </div>
   );
 }
 
 /** Carta vacía (diseño tlCmR): estado vacío y los tres pasos. */
-function EmptyMenu({ onCreate }: { onCreate: () => void }) {
+function EmptyMenu({ onCreate, onImport }: { onCreate: () => void; onImport?: (() => void) | undefined }) {
   const steps = [
     { title: "Crea categorías", text: "Pintxos, Raciones, Bebidas…" },
     { title: "Añade platos", text: "Nombre, precio y alérgenos. La foto, si quieres." },
@@ -415,10 +457,18 @@ function EmptyMenu({ onCreate }: { onCreate: () => void }) {
         title="Tu carta está en blanco"
         description="Empieza por una categoría, por ejemplo «Pintxos» o «Bebidas», y añade sus platos. En 10 minutos tienes la carta lista."
         actions={
-          <Button onClick={onCreate}>
-            <PlusIcon aria-hidden="true" />
-            Crear la primera categoría
-          </Button>
+          <>
+            <Button onClick={onCreate}>
+              <PlusIcon aria-hidden="true" />
+              Crear la primera categoría
+            </Button>
+            {onImport ? (
+              <Button variant="secondary" onClick={onImport}>
+                <CameraIcon aria-hidden="true" />
+                Importar desde foto
+              </Button>
+            ) : null}
+          </>
         }
       />
       <ol className="grid w-full max-w-190 gap-3 md:grid-cols-3">

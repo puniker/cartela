@@ -1,3 +1,4 @@
+import { can } from "@cartela/shared/roles";
 import type { Metadata } from "next";
 
 import { MenuEditor } from "@/components/menu-editor/menu-editor";
@@ -34,6 +35,7 @@ export default async function MenuEditorPage({ searchParams }: PageProps<"/panel
       untranslatedCount={pendingTranslationCount(dishes, languages)}
       notice={notice}
       initialCategoryId={firstParam(params.categoria) ?? null}
+      canImport={can(current.role, "menu:import")}
     />
   );
 }

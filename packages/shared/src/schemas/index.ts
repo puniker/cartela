@@ -10,6 +10,7 @@ export * from "./catalog";
 export * from "./common";
 export * from "./fields";
 export * from "./menu";
+export * from "./menu-import";
 export * from "./public-menu";
 export * from "./qr";
 export * from "./uploads";

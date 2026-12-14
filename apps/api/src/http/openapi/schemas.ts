@@ -24,6 +24,8 @@ import {
   type Category,
   type CreatedResponse,
   type Dish,
+  type ImportProposal,
+  type ImportResult,
   type MeResponse,
   type OAuthStartResponse,
   type PasswordResetRequestedResponse,
@@ -391,6 +393,34 @@ export const qrDesignResponseSchema = z
       ),
   })
   .describe("Diseño del QR del local.") satisfies z.ZodType<QrDesignResponse>;
+
+// -----------------------------------------------------------------------------
+// Importar la carta desde fotos
+// -----------------------------------------------------------------------------
+
+const importProposalDish = z.object({
+  name: z.string(),
+  description: z.string().nullable(),
+  price_cents: z.number().int().nullable().describe("Céntimos; `null` si no hay precio legible."),
+  allergens: z.array(allergenCode).describe("Solo códigos del catálogo de 14."),
+});
+
+export const importProposalResponseSchema = z
+  .object({
+    language: appLanguage.describe("Idioma detectado (`es` si no se reconoce)."),
+    categories: z.array(z.object({ name: z.string(), dishes: z.array(importProposalDish) })),
+    truncated: z.boolean().describe("`true` si se descartó parte por superar 40 categorías o 400 platos."),
+  })
+  .describe("Propuesta de carta leída de las fotos. No se ha guardado nada.") satisfies z.ZodType<ImportProposal>;
+
+export const importResultResponseSchema = z
+  .object({
+    categories_deleted: z.number().int(),
+    dishes_deleted: z.number().int(),
+    categories_created: z.number().int(),
+    dishes_created: z.number().int(),
+  })
+  .describe("Carta sustituida.") satisfies z.ZodType<ImportResult>;
 
 // -----------------------------------------------------------------------------
 // Visitas
