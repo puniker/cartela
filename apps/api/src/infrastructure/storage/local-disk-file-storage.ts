@@ -1,5 +1,5 @@
-import { createReadStream } from "node:fs";
-import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { constants as fsConstants, createReadStream } from "node:fs";
+import { copyFile, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
@@ -37,6 +37,23 @@ export class LocalDiskFileStorage implements FileStorage {
       await rename(temporary, full);
     } catch (error) {
       await rm(temporary, { force: true });
+      throw error;
+    }
+  }
+
+  async copy(sourceKey: string, targetKey: string): Promise<boolean> {
+    const source = this.resolve(sourceKey);
+    const target = this.resolve(targetKey);
+    if (!(await this.exists(sourceKey))) return false;
+    await mkdir(path.dirname(target), { recursive: true });
+    const temporary = `${target}.${randomUUID()}.tmp`;
+    try {
+      await copyFile(source, temporary, fsConstants.COPYFILE_EXCL);
+      await rename(temporary, target);
+      return true;
+    } catch (error) {
+      await rm(temporary, { force: true });
+      if (isMissing(error)) return false;
       throw error;
     }
   }

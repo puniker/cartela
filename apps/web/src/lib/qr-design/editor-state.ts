@@ -324,6 +324,7 @@ export function describeQrDesign(design: QrDesign, context: { hasLogo: boolean }
   if (design.icon === "none") iconPart = "sin icono";
   else if (design.icon === "logo")
     iconPart = context.hasLogo ? `con el logo del local al ${size}` : "sin icono (el local no tiene logo)";
+  else if (design.icon_preset === "cartela") iconPart = `con el símbolo de Cartela al ${size}`;
   else iconPart = `con icono de ${QR_ICON_PRESET_LABELS[design.icon_preset].toLocaleLowerCase("es")} al ${size}`;
   return `Módulos ${modules}, ${eyes}, ${titlePart}, ${iconPart}.`;
 }
@@ -358,8 +359,8 @@ export function qrIssueDescription(
       return `Con el icono al ${formatPercent(iconSizeToPercent(context.iconSize))}, a algunos móviles les puede costar leer el QR. Recomendamos 25 % o menos y probarlo antes de imprimir.`;
     case "logo_missing":
       return context.isAdmin
-        ? "El QR se muestra sin icono hasta que subas un logo en Diseño, o elige otro tipo de icono."
-        : "El QR se muestra sin icono hasta que el administrador suba un logo en Diseño. También puedes elegir otro tipo de icono.";
+        ? "El QR se muestra sin icono hasta que subas un logo en Ajustes del local, o elige otro tipo de icono."
+        : "El QR se muestra sin icono hasta que el administrador suba un logo en Ajustes del local. También puedes elegir otro tipo de icono.";
   }
 }
 

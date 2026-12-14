@@ -1,50 +1,25 @@
 /**
- * Algoritmo de color de la carta (garantiza contraste WCAG AA en claro y en oscuro): color
- * principal y, opcionales, color de acento y color de fondo del negocio.
- * Especificación: design/plantillas-carta.md, sección 2, y specs/diseno-carta/spec.md §6.
- * Parte de design/reference/menu-colors.ts (color principal), ampliado con acento y fondo
- * (plantillas-carta.md §2.5). Puro, determinista y sin dependencias.
- * Se usa en el servidor al renderizar la carta pública y en el panel para la vista previa.
+ * Algoritmo de color de la carta (garantiza contraste WCAG AA): color principal y, opcionales,
+ * color de acento y color de fondo del negocio, sobre la paleta FIJA de cada plantilla.
+ * Especificación: specs/plantillas-carta-v2/spec.md §4 y design/plantillas-carta.md §2.
+ * Puro, determinista y sin dependencias. Se usa en el servidor al renderizar la carta pública,
+ * en la vista previa y en las miniaturas del panel.
  *
- * Sin fondo personalizado, los fondos son los tokens neutral de shadcn (src/app/globals.css),
- * iguales en las tres plantillas: claro `background`/`card` #FFFFFF y `muted` #F5F5F5; oscuro
- * `background` #0A0A0A, `card` #171717 y `muted` #262626. Con fondo personalizado se derivan
- * (por tema) página, texto, card, muted, texto secundario y borde (`MenuSurfaceSet`).
+ * La carta no tiene claro ni oscuro: cada plantilla tiene un tono y un fondo propios (su
+ * `ground`, en el manifiesto de la plantilla) y se calcula UN solo juego de colores. Con el fondo
+ * #FFFFFF salen exactamente los tokens claros de shadcn (src/app/globals.css). Este módulo no
+ * conoce plantillas: recibe la paleta base (`getMenuTemplateGround(id)`, lib/public-menu/template.ts).
  */
 
-export type MenuTemplateId = "clasica" | "moderna" | "minimal";
+/** Tono de una plantilla o de una página: texto oscuro sobre fondo claro (`light`) o al revés. */
+export type MenuTone = "light" | "dark";
 
-/** Colores derivados para un tema. */
-export interface MenuColorSet {
-  /** Color de superficie (chip activo, franja). Nunca tiene menos de 4.5:1 con onPrimary. */
-  primary: string;
-  /** Texto e iconos sobre `primary`: blanco o el foreground del tema claro. */
-  onPrimary: string;
-  /** Color principal apto para texto, iconos y bordes sobre los fondos del tema (>= 4.5:1). */
-  primaryText: string;
-  /** Tinte suave del principal para fondos. */
-  primarySoft: string;
-  /** Borde para `primary` cuando se confunde con el fondo de la página (< 3:1); si no, "transparent". */
-  primaryBorder: string;
-  /**
-   * Acento para texto, iconos y bordes sobre los fondos del tema (>= 4.5:1). Sin acento
-   * propio (`accent_color` nulo) es igual a `primaryText`.
-   */
-  accentText: string;
-  /** El negocio ha elegido un color de acento (el precio de Clásica y Minimal solo lo usa entonces). */
-  hasCustomAccent: boolean;
-  /** Fondos y textos derivados del fondo personalizado; `null` = tokens de shadcn (sin fondo propio). */
-  surfaces: MenuSurfaceSet | null;
-  /**
-   * La página efectiva es oscura (texto claro). Siempre en el tema oscuro; en el claro, solo con
-   * un fondo oscuro elegido. Decide la placa blanca del logo y los tokens no sustituidos (`warning`...).
-   */
-  pageIsDark: boolean;
-}
+/** Paleta base fija de una plantilla (spec §4.1): tono y fondo `#RRGGBB`. */
+export type MenuTemplateGround = { readonly tone: MenuTone; readonly background: string };
 
-/** Fondos y textos de un tema con fondo personalizado (sustituyen a los tokens de shadcn en la carta). */
+/** Fondos y textos de la página de la carta (sustituyen a los tokens de shadcn en la raíz). */
 export interface MenuSurfaceSet {
-  /** Página (`--background`). En claro, el color elegido salvo ajuste; en oscuro, él mismo o su tinte oscuro. */
+  /** Página (`--background`). */
   background: string;
   /** Texto (`--foreground`, `--card-foreground`): #0A0A0A o #FAFAFA. >= 7:1 con la página. */
   foreground: string;
@@ -52,46 +27,72 @@ export interface MenuSurfaceSet {
   card: string;
   /** Superficies secundarias (`--muted`, `--accent`). */
   muted: string;
-  /** Texto secundario (`--muted-foreground`). >= 4.5:1 contra página, card y muted. */
+  /** Texto secundario (`--muted-foreground`) y anillo de foco. >= 4.5:1 contra página, card y muted. */
   mutedForeground: string;
-  /** Bordes decorativos (`--border`). >= 1.5:1 contra página y card; nunca lleva texto. */
+  /** Bordes decorativos (`--border`); nunca lleva texto. */
   border: string;
 }
 
+/** Colores de la carta: un solo juego, ya derivado con la paleta de la plantilla. */
+export interface MenuColors {
+  /** Color de superficie (chip activo, franja). Nunca tiene menos de 4.5:1 con onPrimary. */
+  primary: string;
+  /** Texto e iconos sobre `primary`: blanco o tinta (#0A0A0A). */
+  onPrimary: string;
+  /** Color principal apto para texto, iconos y bordes sobre página, card y muted (>= 4.5:1). */
+  primaryText: string;
+  /** Tinte suave del principal para fondos. */
+  primarySoft: string;
+  /** Borde para `primary` cuando se confunde con la página (< 3:1); si no, "transparent". */
+  primaryBorder: string;
+  /**
+   * Acento para texto, iconos y bordes sobre página, card y muted (>= 4.5:1; no sobre
+   * `primarySoft`: ahí va `primaryText`). Sin acento propio (`accent_color` nulo) es igual a
+   * `primaryText`.
+   */
+  accentText: string;
+  /** El negocio ha elegido un color de acento (algunas plantillas solo colorean el precio entonces). */
+  hasCustomAccent: boolean;
+  /** Página, card, muted, textos y borde efectivos (siempre: los de la plantilla o del fondo elegido). */
+  surfaces: MenuSurfaceSet;
+  /**
+   * Tono efectivo de la página. Es el de la plantilla salvo que el negocio elija un fondo
+   * oscuro en una plantilla clara. Decide `data-theme-scope`, la placa del logo y `color-scheme`.
+   */
+  tone: MenuTone;
+}
+
 /** Colores opcionales del negocio. `null`/`undefined` o no válido = automático. */
-export interface MenuColorOptions {
+export interface MenuColorChoices {
   accent?: string | null;
   background?: string | null;
 }
 
-/** Tema claro en la raíz (compatibilidad con el panel) y tema oscuro en `dark`. */
-export interface MenuColors extends MenuColorSet {
-  dark: MenuColorSet;
-}
+/** Opciones de `deriveMenuColors`: la paleta base de la plantilla (obligatoria) y los colores opcionales. */
+export type MenuColorOptions = { ground: MenuTemplateGround } & MenuColorChoices;
 
 export const DEFAULT_PRIMARY = "#1F4E79";
 const WHITE = "#FFFFFF";
 const BLACK = "#000000";
-/** `--foreground` del tema claro (oklch(0.145 0 0)); texto oscuro sobre superficies claras. */
+/** `--foreground` del tema claro de shadcn (oklch(0.145 0 0)); texto oscuro sobre superficies claras. */
 export const MENU_INK = "#0A0A0A";
-/** `--foreground` del tema oscuro (oklch(0.985 0 0)). */
+/** `--foreground` del tema oscuro de shadcn (oklch(0.985 0 0)); texto claro sobre superficies oscuras. */
 export const MENU_INK_DARK = "#FAFAFA";
-
-/** Fondos sobre los que puede ir texto en primaryText (background, card y muted de cada tema). */
-export const LIGHT_BACKGROUNDS = ["#FFFFFF", "#F5F5F5"] as const;
-export const DARK_BACKGROUNDS = ["#0A0A0A", "#171717", "#262626"] as const;
-/** Fondo de página de cada tema (para decidir si hace falta borde en las superficies). */
-export const LIGHT_PAGE = "#FFFFFF";
-export const DARK_PAGE = "#0A0A0A";
+/** `--background` del tema oscuro de shadcn: destino del tinte oscuro de un fondo elegido. */
+const SHADCN_DARK_PAGE = "#0A0A0A";
 
 /**
- * Fondos claros por plantilla. Con los tokens de shadcn son los mismos en las tres;
- * se mantiene la forma por compatibilidad.
+ * Tokens claros de shadcn (globals.css) como superficies: la paleta de las plantillas con
+ * fondo #FFFFFF sin fondo elegido. `muted-foreground` oklch(0.535 0 0) y `border`
+ * oklch(0.922 0 0) en sRGB; así las plantillas de fondo blanco se ven igual que antes.
  */
-export const TEMPLATE_BACKGROUNDS: Record<MenuTemplateId, string[]> = {
-  clasica: [...LIGHT_BACKGROUNDS],
-  moderna: [...LIGHT_BACKGROUNDS],
-  minimal: [...LIGHT_BACKGROUNDS],
+export const SHADCN_LIGHT_SURFACES: Readonly<MenuSurfaceSet> = {
+  background: WHITE,
+  foreground: MENU_INK,
+  card: WHITE,
+  muted: "#F5F5F5",
+  mutedForeground: "#6D6D6D",
+  border: "#E5E5E5",
 };
 
 const AA_TEXT = 4.5;
@@ -100,15 +101,15 @@ const STEP = 0.05;
 
 /** Contraste mínimo del texto principal sobre un fondo personalizado (margen sobre AA). */
 const BG_TEXT = 7;
-/** En oscuro, un fondo elegido con al menos este contraste con #FAFAFA se usa tal cual. */
+/** En una plantilla oscura, un fondo elegido con al menos este contraste con #FAFAFA se usa tal cual. */
 const DARK_BG_MIN = 12;
 /** Tinte oscuro: mezcla del fondo elegido hacia la página oscura de shadcn. */
 const DARK_TINT = 0.88;
-/** Borde decorativo con fondo personalizado. */
+/** Borde decorativo con fondo derivado. */
 const BORDER_MIN = 1.5;
 /*
- * Coeficientes de card y muted con fondo personalizado. Con página #FFFFFF (claro) o #0A0A0A
- * (oscuro) reproducen exactamente los tokens de shadcn: card #FFFFFF / muted #F5F5F5 y
+ * Coeficientes de card y muted derivados. Con página #FFFFFF (claro) o #0A0A0A (oscuro)
+ * reproducen exactamente los tokens de shadcn: card #FFFFFF / muted #F5F5F5 y
  * card #171717 / muted #262626.
  */
 const LIGHT_CARD_TO_WHITE = 0.5;
@@ -173,7 +174,7 @@ export function mix(a: string, b: string, t: number): string {
 
 /**
  * Lleva `color` hacia `target` en pasos del 5 % hasta cumplir `minRatio` contra todos los fondos.
- * Si no lo consigue, devuelve `fallback` (el foreground del tema).
+ * Si no lo consigue, devuelve `fallback` (la tinta de la página).
  */
 function adjustUntil(
   color: string,
@@ -195,8 +196,8 @@ function adjustUntil(
 function surface(base: string, shiftTowards: string): { primary: string; onPrimary: string } {
   const best = (c: string) => Math.max(contrastRatio(c, WHITE), contrastRatio(c, MENU_INK));
   let primary = base;
-  // Tonos medios: ni blanco ni tinta llegan a 4.5:1. En claro se oscurece la superficie
-  // (texto blanco); en oscuro se aclara (texto tinta), para que no se pierda en el fondo.
+  // Tonos medios: ni blanco ni tinta llegan a 4.5:1. En una plantilla clara se oscurece la
+  // superficie (texto blanco); en una oscura se aclara (texto tinta), para que no se pierda.
   if (best(primary) < AA_TEXT) {
     const textColor = shiftTowards === BLACK ? WHITE : MENU_INK;
     primary = adjustUntil(primary, shiftTowards, [textColor], AA_TEXT, shiftTowards);
@@ -205,25 +206,21 @@ function surface(base: string, shiftTowards: string): { primary: string; onPrima
   return { primary, onPrimary };
 }
 
-/** Fondos efectivos de un tema: página, todos los fondos con texto y la tinta del texto. */
-interface ThemeGround {
+/** Página efectiva: color, fondos con texto (página, card y muted), tinta y superficies. */
+interface Ground {
   page: string;
-  /** Página, card y muted (los fondos sobre los que puede ir texto en el color del negocio). */
   backgrounds: readonly string[];
-  /** Texto principal del tema; alternativa si un color no llega a AA. */
+  /** Texto principal; alternativa si un color no llega a AA. */
   ink: string;
-  surfaces: MenuSurfaceSet | null;
+  surfaces: MenuSurfaceSet;
 }
-
-const LIGHT_GROUND: ThemeGround = { page: LIGHT_PAGE, backgrounds: LIGHT_BACKGROUNDS, ink: MENU_INK, surfaces: null };
-const DARK_GROUND: ThemeGround = { page: DARK_PAGE, backgrounds: DARK_BACKGROUNDS, ink: MENU_INK_DARK, surfaces: null };
 
 /** La tinta (#0A0A0A o #FAFAFA) con más contraste sobre `bg`. */
 function bestInk(bg: string): string {
   return contrastRatio(bg, MENU_INK) >= contrastRatio(bg, MENU_INK_DARK) ? MENU_INK : MENU_INK_DARK;
 }
 
-/** Página clara: el color elegido; si el texto no llega a 7:1, se lleva hacia el extremo más cercano. */
+/** Fondo elegido en una plantilla clara: tal cual; si el texto no llega a 7:1, hacia el extremo más cercano. */
 function lightPage(bg: string): { page: string; ink: string } {
   const ink = bestInk(bg);
   if (contrastRatio(bg, ink) >= BG_TEXT) return { page: bg, ink };
@@ -232,9 +229,9 @@ function lightPage(bg: string): { page: string; ink: string } {
   return { page: adjustUntil(bg, target, [ink], BG_TEXT, target), ink };
 }
 
-/** Página oscura: el color elegido si ya es oscuro; si no, su tinte oscuro. Texto #FAFAFA. */
+/** Fondo elegido en una plantilla oscura: tal cual si ya es oscuro; si no, su tinte oscuro. Texto #FAFAFA. */
 function darkPage(bg: string): { page: string; ink: string } {
-  let page = contrastRatio(bg, MENU_INK_DARK) >= DARK_BG_MIN ? bg : mix(bg, DARK_PAGE, DARK_TINT);
+  let page = contrastRatio(bg, MENU_INK_DARK) >= DARK_BG_MIN ? bg : mix(bg, SHADCN_DARK_PAGE, DARK_TINT);
   // Red de seguridad (el tinte del 88 % ya deja más de 14:1 con cualquier color).
   if (contrastRatio(page, MENU_INK_DARK) < BG_TEXT) page = adjustUntil(page, BLACK, [MENU_INK_DARK], BG_TEXT, BLACK);
   return { page, ink: MENU_INK_DARK };
@@ -271,25 +268,51 @@ function deriveSurfaces(page: string, ink: string): MenuSurfaceSet {
   return { background: page, foreground: ink, card, muted, mutedForeground, border };
 }
 
-function customGround({ page, ink }: { page: string; ink: string }): ThemeGround {
-  const surfaces = deriveSurfaces(page, ink);
-  return { page, backgrounds: [page, surfaces.card, surfaces.muted], ink, surfaces };
+function groundOf(surfaces: MenuSurfaceSet): Ground {
+  return {
+    page: surfaces.background,
+    backgrounds: [surfaces.background, surfaces.card, surfaces.muted],
+    ink: surfaces.foreground,
+    surfaces,
+  };
+}
+
+/** Paleta fija de una plantilla (sin fondo elegido): los tokens de shadcn con #FFFFFF; si no, derivada. */
+function templateGround(background: string): Ground {
+  if (background === WHITE) return groundOf({ ...SHADCN_LIGHT_SURFACES });
+  return groundOf(deriveSurfaces(background, bestInk(background)));
+}
+
+/** Paletas base ya calculadas, por valor (tono + fondo): son pocas y constantes. */
+const TEMPLATE_GROUND_CACHE = new Map<string, Ground>();
+
+function cachedTemplateGround(tone: MenuTone, background: string): Ground {
+  const key = `${tone}${background}`;
+  let ground = TEMPLATE_GROUND_CACHE.get(key);
+  if (!ground) {
+    ground = templateGround(background);
+    TEMPLATE_GROUND_CACHE.set(key, ground);
+  }
+  return ground;
 }
 
 /**
- * Colores de un tema. `surfaceShift` es hacia dónde se corrige la superficie `primary`
- * (negro en claro, blanco en oscuro); los textos se corrigen alejándose de la página
- * (hacia negro con tinta oscura, hacia blanco con tinta clara).
+ * Colores del principal y del acento sobre una página. `surfaceShift` es hacia dónde se corrige
+ * la superficie `primary` (negro en una plantilla clara, blanco en una oscura, como el tema de
+ * antes); los textos se corrigen alejándose de la página (hacia negro con tinta oscura, hacia
+ * blanco con tinta clara).
  */
 function deriveSet(
   base: string,
   accent: string | null,
-  ground: ThemeGround,
+  ground: Ground,
   surfaceShift: typeof BLACK | typeof WHITE,
   softAmount: number,
-): MenuColorSet {
+): MenuColors {
   const { primary, onPrimary } = surface(base, surfaceShift);
   const textShift = ground.ink === MENU_INK ? BLACK : WHITE;
+  // Texto legible sobre página, card, muted y su propio tinte suave. Para el principal ese tinte
+  // es `primarySoft`; el acento NO se comprueba contra `primarySoft` (no va sobre él).
   const toText = (color: string) => {
     const soft = mix(color, ground.page, softAmount);
     return adjustUntil(color, textShift, [...ground.backgrounds, soft], AA_TEXT, ground.ink);
@@ -306,98 +329,82 @@ function deriveSet(
     accentText: accent ? toText(accent) : primaryText,
     hasCustomAccent: accent !== null,
     surfaces: ground.surfaces,
-    pageIsDark: ground.ink === MENU_INK_DARK,
+    tone: ground.ink === MENU_INK_DARK ? "dark" : "light",
   };
 }
 
 /**
- * Colores del negocio para la carta en los dos temas. Sin opciones (o con acento y fondo
- * nulos) el resultado es el de siempre: fondos de shadcn y acento = `primaryText`.
- * La plantilla ya no influye (las tres comparten fondos); se acepta por compatibilidad.
+ * Colores del negocio para la carta con la paleta base `ground` de la plantilla (spec §4.2):
+ * - sin fondo elegido, la página es `ground.background`;
+ * - con fondo en una plantilla clara, `lightPage(fondo)` (puede quedar oscura);
+ * - con fondo en una plantilla oscura, `darkPage(fondo)`: la plantilla sigue siendo oscura.
+ * Un `ground.background` no válido se trata como #FFFFFF (la red; los manifiestos se prueban).
  */
-export function deriveMenuColors(input: string | null | undefined, options?: MenuColorOptions): MenuColors;
-/** @deprecated La plantilla no influye en los colores: usa `deriveMenuColors(input, options)`. */
-export function deriveMenuColors(input: string | null | undefined, template?: MenuTemplateId): MenuColors;
-export function deriveMenuColors(
-  input: string | null | undefined,
-  options?: MenuColorOptions | MenuTemplateId,
-): MenuColors {
+export function deriveMenuColors(input: string | null | undefined, options: MenuColorOptions): MenuColors {
   const base = normalizeHex(input);
-  const opts = typeof options === "object" && options !== null ? options : {};
-  const accent = normalizeOptionalHex(opts.accent);
-  const background = normalizeOptionalHex(opts.background);
+  const accent = normalizeOptionalHex(options.accent);
+  const background = normalizeOptionalHex(options.background);
+  const darkTemplate = options.ground.tone === "dark";
 
-  const light = background ? customGround(lightPage(background)) : LIGHT_GROUND;
-  const dark = background ? customGround(darkPage(background)) : DARK_GROUND;
-  return { ...deriveSet(base, accent, light, BLACK, 0.9), dark: deriveSet(base, accent, dark, WHITE, 0.8) };
+  let ground = cachedTemplateGround(darkTemplate ? "dark" : "light", normalizeOptionalHex(options.ground.background) ?? WHITE);
+  if (background) {
+    const { page, ink } = darkTemplate ? darkPage(background) : lightPage(background);
+    ground = groundOf(deriveSurfaces(page, ink));
+  }
+  return darkTemplate ? deriveSet(base, accent, ground, WHITE, 0.8) : deriveSet(base, accent, ground, BLACK, 0.9);
 }
 
 /**
- * Variables CSS listas para el atributo `style` del contenedor raíz de la carta (y de la
- * vista previa del panel). `public-menu/menu-colors.css` elige las de cada tema con `.dark`.
- * Con los colores opcionales nulos devuelve exactamente las diez variables de siempre;
- * con fondo personalizado el contenedor debe llevar además `data-menu-bg`.
+ * Variables CSS para el atributo `style` de la raíz de la carta (y de las miniaturas).
+ * `public-menu/menu-colors.css` las pasa a `--pm-*` y a los tokens de shadcn.
+ * `--menu-accent-text` solo con acento elegido (si no, el CSS cae a `--menu-primary-text`).
  */
 export function menuColorStyle(colors: MenuColors): Record<string, string> {
-  const { dark } = colors;
-  const style: Record<string, string> = {
+  const s = colors.surfaces;
+  return {
     "--menu-primary": colors.primary,
     "--menu-on-primary": colors.onPrimary,
     "--menu-primary-text": colors.primaryText,
     "--menu-primary-soft": colors.primarySoft,
     "--menu-primary-border": colors.primaryBorder,
-    "--menu-primary-dark": dark.primary,
-    "--menu-on-primary-dark": dark.onPrimary,
-    "--menu-primary-text-dark": dark.primaryText,
-    "--menu-primary-soft-dark": dark.primarySoft,
-    "--menu-primary-border-dark": dark.primaryBorder,
-  };
-  // Sin acento propio no se inyecta: menu-colors.css cae a `--menu-primary-text` (mismo valor).
-  if (colors.hasCustomAccent) {
-    style["--menu-accent-text"] = colors.accentText;
-    style["--menu-accent-text-dark"] = dark.accentText;
-  }
-  // Solo con fondo personalizado (con `data-menu-bg` en el contenedor).
-  if (colors.surfaces && dark.surfaces) {
-    Object.assign(style, surfaceVars(colors.surfaces, ""), surfaceVars(dark.surfaces, "-dark"));
-  }
-  return style;
-}
-
-function surfaceVars(s: MenuSurfaceSet, suffix: string): Record<string, string> {
-  return {
-    [`--menu-bg${suffix}`]: s.background,
-    [`--menu-fg${suffix}`]: s.foreground,
-    [`--menu-card${suffix}`]: s.card,
-    [`--menu-muted${suffix}`]: s.muted,
-    [`--menu-muted-fg${suffix}`]: s.mutedForeground,
-    [`--menu-border${suffix}`]: s.border,
+    ...(colors.hasCustomAccent ? { "--menu-accent-text": colors.accentText } : {}),
+    "--menu-bg": s.background,
+    "--menu-fg": s.foreground,
+    "--menu-card": s.card,
+    "--menu-muted": s.muted,
+    "--menu-muted-fg": s.mutedForeground,
+    "--menu-border": s.border,
   };
 }
 
 /**
- * Atributos `data-*` del contenedor raíz de la carta (y de la vista previa), complemento de
- * `menuColorStyle`: `data-menu-bg` con fondo personalizado y `data-menu-tone="dark"` cuando la
- * página del tema claro es oscura (en el tema oscuro siempre lo es). Ver menu-colors.css y globals.css.
+ * Atributos de la raíz de la carta (y de las miniaturas), complemento de `menuColorStyle`:
+ * `data-menu-colors` activa menu-colors.css y `data-theme-scope` fuerza el tono de la página
+ * (tokens de ese tono en globals.css), sea cual sea el tema del dispositivo.
  */
 export function menuColorAttributes(colors: MenuColors): {
   "data-menu-colors": "";
-  "data-menu-bg"?: "";
-  "data-menu-tone"?: "dark";
+  "data-theme-scope": MenuTone;
 } {
-  return {
-    "data-menu-colors": "",
-    ...(colors.surfaces ? { "data-menu-bg": "" as const } : {}),
-    ...(colors.pageIsDark ? { "data-menu-tone": "dark" as const } : {}),
-  };
+  return { "data-menu-colors": "", "data-theme-scope": colors.tone };
 }
 
 /**
- * CSS del fondo de `<body>` para la carta con fondo personalizado (lo que se ve al estirar el
- * scroll más allá de la página). `null` sin fondo propio: el body ya usa `--background`.
+ * Clave del CSS del `<body>` (tono + página). Va en `data-menu-body` de la raíz y en el `href`
+ * del `<style>` (React deduplica por `href`): un `<style>` por combinación.
+ */
+export function menuBodyKey(colors: MenuColors): string {
+  return `${colors.tone}-${colors.surfaces.background.slice(1)}`;
+}
+
+/**
+ * CSS de `<html>` y `<body>` para la carta: `color-scheme` del tono (con `!important`, gana al
+ * `color-scheme: light` de :root en globals.css) y el fondo de la página (lo que se ve al estirar el
+ * scroll). Solo aplica mientras está en el documento la raíz con su `data-menu-body`: los
+ * `<style>` que React deja en el <head> al cambiar de colores (vista previa) no interfieren.
  * Solo contiene colores `#RRGGBB` calculados aquí (sin datos del usuario sin normalizar).
  */
-export function menuBodyBackgroundCss(colors: MenuColors): string | null {
-  if (!colors.surfaces || !colors.dark.surfaces) return null;
-  return `body{background-color:${colors.surfaces.background}}.dark body{background-color:${colors.dark.surfaces.background}}`;
+export function menuBodyCss(colors: MenuColors): string {
+  const when = `:has([data-menu-body="${menuBodyKey(colors)}"])`;
+  return `html${when}{color-scheme:${colors.tone}!important}body${when}{background-color:${colors.surfaces.background}}`;
 }

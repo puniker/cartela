@@ -11,3 +11,4 @@ export * from "./roles";
 export * from "./schemas";
 export * from "./slug";
 export * from "./translations";
+export * from "./visits";

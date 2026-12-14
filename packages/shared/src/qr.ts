@@ -16,7 +16,9 @@ export const QR_EYE_FRAME_STYLES = ["square", "rounded", "circle"] as const;
 export const QR_EYE_DOT_STYLES = ["square", "rounded", "circle"] as const;
 export const QR_TITLE_POSITIONS = ["none", "top", "bottom"] as const;
 export const QR_ICON_KINDS = ["none", "logo", "preset"] as const;
+/** `cartela`: el símbolo de la marca (relleno); el resto, iconos de Lucide (trazo). */
 export const QR_ICON_PRESETS = [
+  "cartela",
   "cubiertos",
   "copa",
   "cafe",
@@ -67,7 +69,11 @@ export type QrDesign = {
   icon_size: number;
 };
 
-/** Diseño de un negocio que nunca lo ha guardado (y destino de "Restablecer diseño"). */
+/**
+ * Diseño de un negocio que nunca lo ha guardado (y destino de "Restablecer diseño"): negro
+ * sobre blanco con el símbolo de Cartela en el centro (corrección `H`). Los diseños guardados
+ * son documentos completos y no dependen de esta constante.
+ */
 export const DEFAULT_QR_DESIGN: QrDesign = Object.freeze({
   version: 1,
   foreground: "#000000",
@@ -77,8 +83,8 @@ export const DEFAULT_QR_DESIGN: QrDesign = Object.freeze({
   eye_dot_style: "square",
   title_text: "",
   title_position: "none",
-  icon: "none",
-  icon_preset: "cubiertos",
+  icon: "preset",
+  icon_preset: "cartela",
   icon_size: QR_ICON_SIZE_DEFAULT,
 });
 

@@ -2,13 +2,28 @@ import { SubmitButton } from "@/components/forms/submit-button";
 
 import { googleSignInAction } from "../actions";
 
-/** "G" de Google monocroma (como en los bloques de login de shadcn): hereda el color del texto. */
+/**
+ * «G» de Google a color. Los colores son los de la marca de Google (sus directrices exigen el
+ * logotipo original en los botones de acceso): excepción a la regla de no usar hex sueltos.
+ */
 function GoogleLogo() {
   return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-4">
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-[22px]">
       <path
-        fill="currentColor"
-        d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"
+        fill="#4285F4"
+        d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.72-4.95H1.27v3.11A11.99 11.99 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.61H1.27A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4.01-3.11z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.27 6.61l4.01 3.11C6.22 6.88 8.87 4.77 12 4.77z"
       />
     </svg>
   );
@@ -19,7 +34,7 @@ export function GoogleButton({ next, label = "Continuar con Google" }: { next?: 
   return (
     <form action={googleSignInAction}>
       {next ? <input type="hidden" name="next" value={next} /> : null}
-      <SubmitButton variant="outline" pendingLabel="Abriendo Google…" className="w-full">
+      <SubmitButton variant="secondary" pendingLabel="Abriendo Google…" className="w-full gap-3">
         <GoogleLogo />
         {label}
       </SubmitButton>

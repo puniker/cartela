@@ -21,6 +21,12 @@ describe("qr", () => {
     expect(qrErrorCorrectionLevel({ icon: "preset" })).toBe("H");
   });
 
+  it("el diseño por defecto lleva el símbolo de Cartela en el centro (ECC H) y está congelado", () => {
+    expect(DEFAULT_QR_DESIGN).toMatchObject({ icon: "preset", icon_preset: "cartela" });
+    expect(qrErrorCorrectionLevel(DEFAULT_QR_DESIGN)).toBe("H");
+    expect(Object.isFrozen(DEFAULT_QR_DESIGN)).toBe(true);
+  });
+
   describe("relativeLuminance", () => {
     it("devuelve 0 para negro y 1 para blanco", () => {
       expect(relativeLuminance("#000000")).toBe(0);

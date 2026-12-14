@@ -22,6 +22,7 @@ type Dish = {
   price: number | null;
   image_path: string | null;
   is_available: boolean;
+  sold_out_at: string | null;
   translations: Record<string, Record<string, string | null>>;
   allergen_codes: string[];
 };
@@ -140,6 +141,7 @@ describe("carta del panel", () => {
         price: 0.3,
         image_path: null,
         is_available: true,
+        sold_out_at: null,
         translations: { es: { name: "Croquetas", description: "Caseras" }, en: { name: "Croquettes", description: null } },
         allergen_codes: ["gluten", "eggs", "milk"],
       });

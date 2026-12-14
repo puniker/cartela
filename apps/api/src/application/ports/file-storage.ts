@@ -14,4 +14,6 @@ export interface FileStorage {
   delete(key: string): Promise<void>;
   /** `null` si no existe. */
   read(key: string): Promise<StoredFile | null>;
+  /** Copia atómica a otra clave. `false` si el origen no existe. */
+  copy(sourceKey: string, targetKey: string): Promise<boolean>;
 }

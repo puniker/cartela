@@ -8,9 +8,12 @@ describe("api-routes", () => {
     expect(apiRoutes.category("b1", "c1")).toBe("/v1/businesses/b1/categories/c1");
     expect(apiRoutes.categoryDishesOrder("b1", "c1")).toBe("/v1/businesses/b1/categories/c1/dishes/order");
     expect(apiRoutes.dishImage("b1", "d1")).toBe("/v1/businesses/b1/dishes/d1/image");
+    expect(apiRoutes.dishDuplicate("b1", "d1")).toBe("/v1/businesses/b1/dishes/d1/duplicate");
+    expect(apiRoutes.businessDailyReset("b1")).toBe("/v1/businesses/b1/daily-reset");
     expect(apiRoutes.qrDesign("b1")).toBe("/v1/businesses/b1/qr-design");
     expect(apiRoutes.upload("tk")).toBe("/v1/uploads/tk");
     expect(apiRoutes.publicMenu("bar-pepe")).toBe("/v1/public/menus/bar-pepe");
+    expect(apiRoutes.publicMenuVisits("bar-pepe")).toBe("/v1/public/menus/bar-pepe/visits");
     expect(apiRoutes.me()).toBe(API_ROUTE_PATTERNS.me);
   });
 
@@ -23,6 +26,11 @@ describe("api-routes", () => {
     expect(apiRoutes.slugAvailability({ slug: "bar", business_id: "b1" })).toBe(
       "/v1/slugs/availability?slug=bar&business_id=b1",
     );
+  });
+
+  it("visitas del local, con mes opcional", () => {
+    expect(apiRoutes.businessVisits("b1")).toBe("/v1/businesses/b1/visits");
+    expect(apiRoutes.businessVisits("b1", { month: "2026-12" })).toBe("/v1/businesses/b1/visits?month=2026-12");
   });
 
   it("buildPath falla si falta un parámetro", () => {

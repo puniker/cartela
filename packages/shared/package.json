@@ -21,6 +21,7 @@
     "./auth": "./src/auth.ts",
     "./api-routes": "./src/api-routes.ts",
     "./qr": "./src/qr.ts",
+    "./visits": "./src/visits.ts",
     "./schemas": "./src/schemas/index.ts"
   },
   "scripts": {

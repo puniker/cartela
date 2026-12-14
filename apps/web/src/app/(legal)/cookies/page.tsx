@@ -22,7 +22,11 @@ export const metadata: Metadata = {
 
 export default function CookiesPage() {
   return (
-    <LegalPage title="Política de cookies">
+    <LegalPage
+      title="Política de cookies"
+      current="/cookies"
+      summary="Solo usamos cookies propias y necesarias, como la de tu sesión o la del idioma de la carta. Nada de analítica, publicidad ni seguimiento."
+    >
       <h2>1. Qué son las cookies</h2>
       <p>
         Las cookies son pequeños archivos que una web guarda en tu navegador
@@ -40,10 +44,23 @@ export default function CookiesPage() {
         </strong>
       </p>
 
-      <div className="my-6 rounded-xl border">
+      <p>
+        Las estadísticas de visitas de la carta (cuántas veces se abre, en qué
+        idioma tiene el móvil quien la abre y si llega por el QR o por un
+        enlace) se cuentan{" "}
+        <strong>
+          sin cookies, sin almacenamiento del navegador (como{" "}
+          <code>localStorage</code>) y sin datos personales
+        </strong>
+        : no guardamos la dirección IP ni ningún identificador de quien la
+        abre, y el negocio solo ve cifras agregadas. Más detalles en la{" "}
+        <Link href="/privacidad">política de privacidad</Link>.
+      </p>
+
+      <div className="mt-5 overflow-hidden rounded-lg border bg-card text-foreground">
         <Table className="min-w-xl">
           <TableCaption className="sr-only">Cookies que usa {PRODUCT_NAME}</TableCaption>
-          <TableHeader className="bg-muted/50">
+          <TableHeader className="bg-muted">
             <TableRow>
               <TableHead scope="col" className="px-3">Cookie</TableHead>
               <TableHead scope="col" className="px-3">Titular</TableHead>

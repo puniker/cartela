@@ -92,7 +92,7 @@ describe("roles: admin y staff", () => {
       { enabled_languages: ["es", "fr"] },
       { default_language: "en" },
       { is_published: false },
-      { template_id: "moderna" },
+      { template_id: "noche" },
       { accent_color: "#112233" },
       { background_color: "#FBF8F2" },
       { font_family: "rounded" },

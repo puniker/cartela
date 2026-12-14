@@ -60,7 +60,7 @@ describe("negocios", () => {
         slug: "bar-pepe",
         logo_path: null,
         location: "Bilbao",
-        template_id: "clasica",
+        template_id: "mantel",
         primary_color: "#1F4E79",
         accent_color: null,
         background_color: null,
@@ -69,6 +69,7 @@ describe("negocios", () => {
         enabled_languages: ["es", "en"],
         plan: "free",
         is_published: true,
+        daily_reset_enabled: false,
       });
       const me = await call(t, "GET", "/v1/me", { token: owner.token });
       expect((me.json() as { memberships: unknown[] }).memberships).toEqual([{ role: "admin", business }]);
@@ -188,19 +189,27 @@ describe("negocios", () => {
     const patch = (body: unknown) => call(t, "PATCH", `/v1/businesses/${id}`, { token: owner.token, body });
 
     it("plantilla gratuita sí; premium con plan free → 403 premium_template; inexistente → template_not_found", async () => {
-      expect((await patch({ template_id: "moderna" })).json()).toMatchObject({ business: { template_id: "moderna" } });
-      const premium = await patch({ template_id: "pizarra" });
-      expect(premium.statusCode).toBe(403);
-      expect(errorCode(premium)).toBe("premium_template");
-      const missing = await patch({ template_id: "no-existe" });
-      expect(missing.statusCode).toBe(400);
-      expect(errorCode(missing)).toBe("template_not_found");
+      for (const template of ["noche", "manana", "mantel"]) {
+        expect((await patch({ template_id: template })).json()).toMatchObject({ business: { template_id: template } });
+      }
+      for (const template of ["pizarra", "terraza", "vermut", "mercado"]) {
+        const premium = await patch({ template_id: template });
+        expect(premium.statusCode).toBe(403);
+        expect(errorCode(premium)).toBe("premium_template");
+      }
+      // Las plantillas retiradas en V5 ya no existen.
+      for (const template of ["no-existe", "clasica", "moderna", "minimal"]) {
+        const missing = await patch({ template_id: template });
+        expect(missing.statusCode).toBe(400);
+        expect(errorCode(missing)).toBe("template_not_found");
+      }
+      expect(t.sqlite.prepare("SELECT template_id FROM businesses WHERE id = ?").get(id)).toEqual({ template_id: "mantel" });
     });
 
     it("con plan pro se permite la plantilla premium", async () => {
       t.sqlite.prepare("UPDATE businesses SET plan = 'pro' WHERE id = ?").run(id);
       expect((await patch({ template_id: "terraza" })).statusCode).toBe(200);
-      t.sqlite.prepare("UPDATE businesses SET plan = 'free', template_id = 'clasica' WHERE id = ?").run(id);
+      t.sqlite.prepare("UPDATE businesses SET plan = 'free', template_id = 'mantel' WHERE id = ?").run(id);
     });
 
     it("color: se normaliza a mayúsculas; formato no válido → invalid_color", async () => {

@@ -1,30 +1,27 @@
 "use client";
 
 import type { QrDesign } from "@cartela/shared/qr";
-import { CheckIcon, DownloadIcon, PrinterIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { DownloadIcon, PrinterIcon } from "lucide-react";
+import { useMemo } from "react";
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { QR_POSTER_SIZE_LABELS } from "@/lib/qr-design/controls";
 import { qrDownloadHref } from "@/lib/qr-design/download";
-import { QR_POSTER_TEMPLATES, renderPosterSvg, type QrPosterId } from "@/lib/qr-design/posters";
+import { QR_POSTER_TEMPLATES, renderPosterSvg } from "@/lib/qr-design/posters";
 import type { QrLogoSource } from "@/lib/qr-design/render-svg";
 import { cn } from "@/lib/utils";
 
 import { QrDownloadLink, QrUnsavedAlert, type QrDownloadGate } from "./qr-downloads";
 
-const DEFAULT_POSTER: QrPosterId = "cartel-a4";
+/** Alto de la bandeja de miniaturas (px): cada cartel se encaja con su proporción real. */
+const TRAY_HEIGHT = 120;
 
 /**
- * Card «Plantillas para imprimir» (ux §6): galería de miniaturas (radios) con el diseño EN
- * EDICIÓN y descarga en PDF de la elegida (que usa el diseño GUARDADO; con cambios sin guardar
- * la descarga se bloquea). La hoja de las miniaturas es siempre blanca: es papel (la pinta
- * `posters.ts`).
+ * Tarjeta «Carteles para imprimir» (Pencil Dl3YS): los cinco carteles con su miniatura (diseño EN
+ * EDICIÓN), su tamaño y un enlace «PDF» (diseño GUARDADO: con cambios sin guardar, las descargas
+ * se bloquean). La hoja de las miniaturas es siempre blanca: es papel (la pinta `posters.ts`).
  *
- * `design` llega ya diferido (`useDeferredValue` en el editor) para que arrastrar el slider o
- * el selector de color no recalcule las cinco miniaturas a cada paso.
+ * `design` llega ya diferido (`useDeferredValue` en el editor) para que cambiar el color no
+ * recalcule las cinco miniaturas a cada paso.
  */
 export function QrPosterGallery({
   url,
@@ -33,6 +30,7 @@ export function QrPosterGallery({
   design,
   logo,
   gate,
+  className,
 }: {
   url: string;
   shortUrl: string;
@@ -40,84 +38,56 @@ export function QrPosterGallery({
   design: QrDesign;
   logo: QrLogoSource;
   gate: QrDownloadGate;
+  className?: string;
 }) {
-  const [selected, setSelected] = useState<QrPosterId>(DEFAULT_POSTER);
-  const template = QR_POSTER_TEMPLATES.find((t) => t.id === selected) ?? QR_POSTER_TEMPLATES[0]!;
-
   const thumbnails = useMemo(() => {
     const content = { url, design, logo, businessName, shortUrl };
     return new Map(QR_POSTER_TEMPLATES.map((t) => [t.id, renderPosterSvg(t.id, content).svg]));
   }, [url, design, logo, businessName, shortUrl]);
 
   return (
-    <Card role="region" aria-labelledby="qr-plantillas">
-      <CardHeader>
-        <CardTitle>
-          <h2 id="qr-plantillas">Plantillas para imprimir</h2>
-        </CardTitle>
-        <CardDescription>PDF listos para imprimir con tu logo, el nombre del local y tu QR.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <p id="qr-plantilla-titulo" className="text-sm font-medium">
-          Elige una plantilla
-        </p>
-        <RadioGroup
-          value={selected}
-          onValueChange={(value) => {
-            const next = QR_POSTER_TEMPLATES.find((t) => t.id === value);
-            if (next) setSelected(next.id);
-          }}
-          aria-labelledby="qr-plantilla-titulo"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
-        >
-          {QR_POSTER_TEMPLATES.map((t) => {
-            const id = `qr-plantilla-${t.id}`;
-            const isSelected = t.id === selected;
-            return (
-              <Label
-                key={t.id}
-                htmlFor={id}
-                className={cn(
-                  "flex cursor-pointer flex-col items-stretch gap-2 rounded-lg border border-input p-2 font-normal hover:bg-accent/50",
-                  isSelected && "border-primary bg-accent",
-                )}
+    <section aria-labelledby="qr-plantillas" className={cn("flex flex-col gap-4 rounded-lg border bg-card p-5 sm:p-6", className)}>
+      <div className="flex flex-col gap-1">
+        <h2 id="qr-plantillas" className="font-display text-xl leading-tight font-bold">
+          Carteles para imprimir
+        </h2>
+        <p className="text-sm text-muted-foreground">PDF listo para imprimir en casa o en la imprenta, con tu nombre y tu QR.</p>
+      </div>
+      {gate.locked ? <QrUnsavedAlert gate={gate} reasonId="qr-guardar-motivo-plantillas" /> : null}
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-5">
+        {QR_POSTER_TEMPLATES.map((t) => {
+          // Encaja el cartel en la bandeja con su proporción (apaisado → más ancho que alto).
+          const scale = Math.min(TRAY_HEIGHT / t.heightMm, 120 / t.widthMm);
+          return (
+            <li key={t.id} className="flex flex-col items-center gap-1 text-center">
+              <div className="flex w-full items-end justify-center" style={{ height: TRAY_HEIGHT }}>
+                <span
+                  aria-hidden="true"
+                  className="block rounded-xs border shadow-sm [&>svg]:block [&>svg]:size-full"
+                  style={{ width: t.widthMm * scale, height: t.heightMm * scale }}
+                  // SVG de `renderPosterSvg` (texto escapado, sin ids ni scripts).
+                  dangerouslySetInnerHTML={{ __html: thumbnails.get(t.id) ?? "" }}
+                />
+              </div>
+              <p className="mt-2 text-[13px] font-bold">{t.name}</p>
+              <p className="text-xs text-muted-foreground">{QR_POSTER_SIZE_LABELS[t.id]}</p>
+              <QrDownloadLink
+                href={qrDownloadHref("pdf", t.id)}
+                locked={gate.locked}
+                variant="ghost"
+                className="h-11 px-3 md:h-10"
               >
-                <span className="relative flex aspect-[3/4] items-center justify-center rounded-md bg-muted p-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-full [&>svg]:block [&>svg]:size-full [&>svg]:drop-shadow-sm"
-                    // SVG de `renderPosterSvg` (texto escapado, sin ids ni scripts).
-                    dangerouslySetInnerHTML={{ __html: thumbnails.get(t.id) ?? "" }}
-                  />
-                  {isSelected ? (
-                    <Badge className="absolute top-1.5 left-1.5">
-                      <CheckIcon aria-hidden="true" />
-                      Elegida
-                    </Badge>
-                  ) : null}
-                </span>
-                <span className="flex items-start gap-2 px-1 pb-1">
-                  <RadioGroupItem id={id} value={t.id} className="mt-0.5" />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-sm font-medium">{t.name}</span>
-                    <span className="text-sm text-muted-foreground">{t.description}</span>
-                  </span>
-                </span>
-              </Label>
-            );
-          })}
-        </RadioGroup>
-
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <PrinterIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span>{template.tip}</span>
-        </p>
-        {gate.locked ? <QrUnsavedAlert gate={gate} reasonId="qr-guardar-motivo-plantillas" /> : null}
-        <QrDownloadLink href={qrDownloadHref("pdf", template.id)} locked={gate.locked} className="sm:self-start">
-          <DownloadIcon aria-hidden="true" />
-          Descargar {template.name} (PDF)
-        </QrDownloadLink>
-      </CardContent>
-    </Card>
+                <DownloadIcon aria-hidden="true" />
+                PDF<span className="sr-only"> de {t.name}: {t.description}</span>
+              </QrDownloadLink>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
+        <PrinterIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>Imprime a tamaño real (100 %), sin «Ajustar a la página». Las pegatinas, en papel adhesivo A4.</span>
+      </p>
+    </section>
   );
 }

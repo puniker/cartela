@@ -71,6 +71,16 @@ describe("diseño del QR", () => {
       const response = await call(t, "GET", apiRoutes.qrDesign(business.id), { token: admin.token });
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ design: DEFAULT_QR_DESIGN, updated_at: null });
+      expect(response.json().design).toMatchObject({ icon: "preset", icon_preset: "cartela" });
+    });
+
+    it("icon_preset cartela se guarda y se devuelve tal cual", async () => {
+      const local = await createBusiness(t, admin.token, "bar-qr-cartela");
+      const body = customDesign({ icon_preset: "cartela" });
+      const saved = await call(t, "PUT", apiRoutes.qrDesign(local.id), { token: admin.token, body });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().design).toEqual({ ...NORMALIZED, icon_preset: "cartela" });
+      expect(JSON.parse(rowOf(local.id)!.design)).toMatchObject({ icon: "preset", icon_preset: "cartela" });
     });
 
     it("PUT guarda el diseño normalizado y GET (admin y staff) devuelve exactamente lo mismo", async () => {
@@ -175,6 +185,17 @@ describe("diseño del QR", () => {
       const response = await call(t, "GET", apiRoutes.qrDesign(local.id), { token: admin.token });
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({ design: NORMALIZED, updated_at: storedUpdatedAt });
+    });
+
+    it("diseño guardado con el por defecto anterior (sin icono, cubiertos) → GET lo devuelve sin cambios", async () => {
+      const previousDefault = { ...DEFAULT_QR_DESIGN, icon: "none", icon_preset: "cubiertos" };
+      const storedUpdatedAt = "2026-01-02T03:04:05.000Z";
+      t.sqlite
+        .prepare("UPDATE qr_designs SET design = ?, updated_at = ? WHERE business_id = ?")
+        .run(JSON.stringify(previousDefault), storedUpdatedAt, local.id);
+      const response = await call(t, "GET", apiRoutes.qrDesign(local.id), { token: admin.token });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ design: previousDefault, updated_at: storedUpdatedAt });
     });
   });
 
@@ -430,6 +451,16 @@ describe("diseño del QR", () => {
       const response = await put(customDesign({ title_text: "x".repeat(41), title_position: "top" }));
       expect(response.statusCode).toBe(400);
       expect(response.json()).toMatchObject({ error: { field_errors: { title_text: "invalid_qr_title" } } });
+    });
+
+    it("título con caracteres de control en medio → 400 invalid_qr_title y la fila no cambia", async () => {
+      const before = storedRow();
+      const response = await put(customDesign({ title_text: "Hola\u0001\u000Bcarta", title_position: "top" }));
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({
+        error: { code: "invalid_qr_title", field_errors: { title_text: "invalid_qr_title" } },
+      });
+      expect(storedRow()).toEqual(before);
     });
 
     it("clave __proto__ en el body → 4xx, nada guardado y sin contaminar el prototipo", async () => {

@@ -1,8 +1,10 @@
 import { isAllergenCode, type AllergenCode } from "@cartela/shared/allergens";
 import { isUuid } from "@cartela/shared/common";
+import { isAppLanguage } from "@cartela/shared/languages";
 
 import { sortAllergenCodes } from "@/components/allergens/allergen-codes";
 import { parsePriceInput, priceToInput } from "@/lib/format";
+import { getLanguageInfo } from "@/lib/i18n/languages";
 import type { Translations } from "@/lib/i18n/translations";
 
 import type { EditorDish } from "./types";
@@ -125,4 +127,33 @@ export function firstErrorKey(fieldErrors: Record<string, string>): string | nul
 export function allergenCountLabel(count: number): string {
   if (count === 0) return "Sin alérgenos marcados";
   return count === 1 ? "1 alérgeno marcado" : `${count} alérgenos marcados`;
+}
+
+const FIELD_LABELS: Record<string, string> = { price: "Precio", categoryId: "Categoría", allergens: "Alérgenos" };
+const TEXT_FIELD_LABELS: Record<string, string> = { name: "Nombre", description: "Descripción" };
+
+/** Nombre del campo con error para el resumen: «Nombre en castellano», «Descripción en francés», «Precio». */
+export function errorFieldLabel(key: string): string {
+  const [lang, field] = key.split(".");
+  if (field && lang && isAppLanguage(lang)) {
+    return `${TEXT_FIELD_LABELS[field] ?? field} en ${getLanguageInfo(lang).spanishName.toLowerCase()}`;
+  }
+  return FIELD_LABELS[key] ?? key;
+}
+
+/** Campos con error en el orden del formulario (para el aviso «Revisa 2 campos…»). */
+export function orderedErrorKeys(fieldErrors: Record<string, string>): string[] {
+  const keys = Object.keys(fieldErrors);
+  const known = DISH_FIELD_ORDER.filter((k) => k in fieldErrors);
+  return [...known, ...keys.filter((k) => !(known as readonly string[]).includes(k))];
+}
+
+/** «Revisa 2 campos para guardar el plato». */
+export function errorSummaryTitle(count: number): string {
+  return count === 1 ? "Revisa 1 campo para guardar el plato" : `Revisa ${count} campos para guardar el plato`;
+}
+
+/** Barra de guardar con errores: «Faltan 2 datos para poder guardar». */
+export function missingDataLabel(count: number): string {
+  return count === 1 ? "Falta 1 dato para poder guardar" : `Faltan ${count} datos para poder guardar`;
 }

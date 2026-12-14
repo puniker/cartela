@@ -132,7 +132,7 @@ Modelo mental: **la página entera es un borrador**. Todo lo que se toca (planti
 | Acento y fondo | `ColorPicker` con modo opcional (`allowAuto`) o `components/design/optional-color-picker.tsx` que lo envuelva | Valor `string \| null`. Ver §9.4. |
 | Tipografía | `components/design/font-picker.tsx` sobre `RadioGroup` de shadcn | Ver §9.5. |
 | Logo | `components/design/logo-picker.tsx` | Reutiliza `validateImageFile`, `ALLOWED_IMAGE_TYPES` y `maxImageMegabytes` de `lib/api/files`. `LogoInput` se queda para el onboarding. Ver §9.6. |
-| Vista previa | `components/design/design-preview.tsx` | Envuelve `TemplatePreview` (ampliado con `font`) + conmutador de tema. Se monta en el `aside` (lg) y en el `Sheet` (móvil). |
+| Vista previa | `components/design/design-preview.tsx` | Teléfono con un iframe de `/vista-previa` (ver §9.7). Se monta en el `aside` (lg) y en el `Sheet` (móvil). |
 | Barra de guardado | `components/design/design-save-bar.tsx` | Ver §9.8. |
 
 Tipografías en el panel: Nunito se declara igual que Lora en `app/layout.tsx` (`variable: "--font-nunito"`, `preload: false`, `display: "swap"`, `latin` + `latin-ext`), así el selector de tipografía y la vista previa la usan sin que se descargue en otras páginas.
@@ -214,21 +214,78 @@ Estado del logo en el borrador: `{ kind: "keep" } | { kind: "new", file, url } |
 
 ### 9.7 Vista previa (`DesignPreview`)
 
+> Vista previa realista (specs/plantillas-carta-v2/spec.md §8). Sustituye a la maqueta `TemplatePreview` y al conmutador de tema: la carta no tiene claro ni oscuro y `TemplatePreview` se ha eliminado (las miniaturas del selector salen de `templates/thumbnails.ts`).
+
 ```
-Vista previa                         [ Claro | Oscuro ]
-┌───────────────────────────────┐
-│ TemplatePreview (max-w-sm)    │
-└───────────────────────────────┘
+Vista previa
+(i) Tu carta está vacía: te mostramos un ejemplo.      ← solo con la carta vacía
+╭─────────────────────╮
+│ ┌─────────────────┐ │  teléfono: marco con tokens, altavoz y cámara en el marco
+│ │ iframe          │ │  (no tapan la carta), pantalla 390 × 844 px escalada
+│ │ /vista-previa   │ │
+│ └─────────────────┘ │
+╰─────────────────────╯
 Muestra los cambios sin guardar. La carta pública cambia al guardar.
 Ver mi carta ↗
 ```
 
-- Contenido: `TemplatePreview` no compacto con la plantilla, los colores derivados (principal, acento y fondo), la tipografía, el nombre, la ubicación y el logo del borrador. Marco `overflow-hidden rounded-lg border shadow-sm`.
-- **Conmutador de tema** local (no cambia el tema del panel): grupo segmentado de dos radios nativos `role="radiogroup" aria-label="Tema de la vista previa"`, opciones «Claro» (`SunIcon`) y «Oscuro» (`MoonIcon`), `h-11 md:h-9`, foco visible, `name` distinto en el `aside` y en el `Sheet`. Valor inicial: el tema resuelto del panel (`resolvedTheme` de `next-themes`, «Claro» hasta montar); después es independiente. El estado vive en `DesignEditor` y lo comparten `aside` y `Sheet`.
-- **Decisión del lead (sustituye a la propuesta de abajo):** no se cambia la variante `dark` de Tailwind (afectaría a toda la app). Se usa `data-theme-scope="light|dark"` en el contenedor de la vista previa solo para tokens: en `globals.css` se amplían los selectores existentes a `:root, [data-theme-scope="light"]` y `.dark, [data-theme-scope="dark"]` (sin duplicar bloques); en `menu-colors.css` se añaden `[data-theme-scope="light"] [data-menu-colors]` y `[data-theme-scope="dark"] [data-menu-colors]` después de la regla `.dark`. `TemplatePreview` no usa utilidades `dark:`: recibe una prop `theme` y aplica las clases del logo (fondo blanco en oscuro) por prop. La carta pública no lleva el atributo.
-- Propuesta original de ui-ux (descartada en su punto b): atributo `data-theme-scope="light|dark"` en el contenedor de la vista previa. Hace falta (a) declarar los tokens de claro y oscuro también para `[data-theme-scope=light]` y `[data-theme-scope=dark]` en `globals.css`; (b) que la variante `dark` de Tailwind respete el ámbito (p. ej. `@custom-variant dark (&:where(.dark, .dark *, [data-theme-scope=dark], [data-theme-scope=dark] *):not(:where([data-theme-scope=light], [data-theme-scope=light] *)));`); (c) que `menu-colors.css` elija las variables `-dark` o claras según el ámbito, con reglas `[data-theme-scope=…] [data-menu-colors]` después de las de `.dark`. La carta pública no lleva el atributo: no cambia nada.
-- Pie: «Muestra los cambios sin guardar. La carta pública cambia al guardar.» (`text-sm text-muted-foreground`) y enlace «Ver mi carta» (`ExternalLinkIcon`, `target="_blank" rel="noopener"`, `sr-only` « (se abre en una pestaña nueva)»), `min-h-11 md:min-h-0`.
-- Accesibilidad: `<figure>` con `figcaption` «Vista previa» + `sr-only`: «: plantilla {Nombre}, color principal {hex}, acento {automático | hex}, fondo {automático | hex}, tipografía {nombre de la opción}, tema {claro | oscuro}{, con logo}. Es una muestra; la carta real usa tus categorías y platos.» No es región viva (sería ruidoso). `TemplatePreview` sigue `aria-hidden`.
+**Piezas**
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| `DesignPreview` | `components/design/design-preview.tsx` | `<figure>` con `figcaption`, aviso de carta vacía, teléfono y pie. Props: `draft` (`DesignPreviewDraft`), `summary`, `menuUrl`, `placement` (`aside` \| `sheet`) y `active`. |
+| `PreviewPhone` | `components/design/preview-phone.tsx` | Marco, `iframe`, escalado, carga/error y mensajería con el iframe. |
+| `PreviewHost` | `components/design/preview-host.tsx` | Isla de cliente dentro del iframe: pinta `<PublicMenu>` con el borrador. |
+| Página | `app/vista-previa/page.tsx` | Solo admin. Carta real (`toPreviewPublicMenu`) o de ejemplo, catálogo de alérgenos, idioma inicial (`default_language`) y `apiPublicUrl` → `PreviewHost`. |
+| Protocolo | `lib/design/preview-protocol.ts` | Tipos, `parsePreviewMessage`, `acceptPreviewEvent` (origen + fuente + contenido), `previewDraftMessage`, `previewReadyMessage`, `previewEscapeMessage`, `applyPreviewDraft`, `previewLinkAction` y `previewAnchorId`. |
+| Carta de ejemplo | `lib/design/sample-menu.ts` | `previewMenuOrSample(menu)`: si ninguna categoría visible tiene platos disponibles, 4 categorías y 9 platos en los 8 idiomas (filtrados por los activos), con alérgenos, un «Según mercado» y sin fotos. El negocio (nombre, logo, ubicación y diseño) es el real. |
+
+**Teléfono**
+
+- Pantalla de 390 × 844 CSS px más un marco de 12 px. Todo el teléfono se escala con `transform: scale(ancho disponible / 414)`, medido con `ResizeObserver` antes de pintar (invisible hasta medir). Dentro del iframe la carta ve un móvil de 390 px: media queries, `100dvh`, `position: fixed` y gestos reales.
+- Marco solo con tokens: `bg-foreground` en claro y `bg-muted` con `ring-border` en oscuro; `rounded-[56px]`, pantalla `rounded-[44px]`. El altavoz y la cámara van en el marco, sin muesca sobre la pantalla, porque taparían la barra sticky de categorías.
+- Columna lateral (`lg`): cabe a lo ancho de la columna y en el alto de la pantalla, `max-w-[max(16rem,calc((100svh-14rem)*0.477))]`. Hoja de móvil: a todo el ancho, como mucho a escala 1 (414 px).
+- La columna sigue en `22rem` (`lg`) y `24rem` (`xl`). No se ensancha porque en portátiles (≤ 1000 px de alto) manda el alto: el teléfono queda por debajo de 24rem y ensanchar solo quitaría sitio al editor.
+- Dentro del iframe no hay barra de scroll (como en un móvil). Abierta directamente, `/vista-previa` sí la tiene.
+
+**Protocolo**
+
+1. El iframe pinta el diseño GUARDADO, para que no haya pantalla en blanco, y envía `cartela:preview:ready` a `window.parent` cuando la carta ya está hidratada. Con `sample: true` si muestra la carta de ejemplo.
+   - Lo envía `ReadySignal`, un hijo del `<Suspense>` de la carta, desde su efecto. Mientras no carga el chunk diferido de la plantilla (`React.lazy`), el límite sigue deshidratado con el HTML del servidor y su efecto no corre. Así el panel mantiene «Cargando la vista previa…» hasta que la carta está lista.
+   - Por qué: si llega un `draft` con el límite aún deshidratado, React descarta el HTML del servidor y pinta el `fallback` (`null`), y el teléfono se queda en blanco hasta que carga la plantilla.
+2. El panel acepta `ready` solo si `event.origin === location.origin`, `event.source === iframe.contentWindow` y el mensaje pasa `parsePreviewMessage`. Responde con el borrador y quita «Cargando la vista previa…». Si `sample`, muestra el aviso «Tu carta está vacía: te mostramos un ejemplo.».
+3. Cada cambio del borrador (`template`, `primary`, `accent`, `background`, `font`, `logoUrl`) se envía como mucho una vez por fotograma (`requestAnimationFrame`), con el último valor. Solo viaja el borrador. `targetOrigin` es siempre `window.location.origin`.
+4. El host acepta `draft` solo del mismo origen, de `window.parent` y válido. Lo combina en `menu.business` (`applyPreviewDraft`) y vuelve a pintar `<PublicMenu … logoUrl={draft.logoUrl}>` con `key={plantilla}`, dentro de `startTransition`. Así, si la plantilla nueva tarda en cargar, se mantiene la anterior.
+5. Al cambiar de plantilla, el host limpia el hash con `history.replaceState`, que no dispara `popstate`, para que la nueva no abra una vista de la anterior. Ya montada la nueva, vuelve arriba del todo.
+6. Si el documento carga y no llega `ready` en 8 s (sesión caducada: la redirección a `/login` no se puede incrustar), aparece «No hemos podido cargar la vista previa.» con «Reintentar», que crea el iframe de nuevo. El plazo incluye la carga del chunk de la plantilla.
+7. Escape dentro del iframe: el teclado del iframe no llega al panel. El host escucha `keydown` en burbuja sobre `window`, después de los handlers de la plantilla, y envía `cartela:preview:escape` a `window.parent`. No lo envía si la plantilla lo ha consumido (`defaultPrevented`: una vista a pantalla completa se cierra primero) ni si hay un `<dialog>` modal o un popover nativo abierto, que el navegador cierra con Escape. El panel lo acepta con las mismas comprobaciones que `ready` (origen, `iframe.contentWindow` y `parsePreviewMessage`). La hoja de móvil se cierra; la columna lateral (`lg`) lo ignora.
+
+**Enlaces dentro del teléfono** (listener en captura sobre `document`, `previewLinkAction`)
+
+- `#…`: primero la plantilla (categorías, vistas a pantalla completa). Si apunta a un elemento que existe en la carta y la plantilla no lo ha gestionado (`defaultPrevented`), el host lo hace en burbuja sobre `window`, solo con clic principal sin modificadores:
+  - desplaza con `scrollIntoView({ block: "start" })`, que respeta `scroll-padding-top`;
+  - el desplazamiento suave lo decide el CSS de la carta (`scroll-behavior`) y, con `prefers-reduced-motion: reduce`, siempre es inmediato;
+  - cambia el hash con `history.replaceState`, conservando `history.state`, sin añadir una entrada al historial.
+
+  Así las categorías no llenan el historial de la pestaña y el «atrás» del panel sale de Diseño. Una plantilla que use el hash como estado y quiera su propia entrada en el historial llama a `preventDefault` y la gestiona ella (`pushState`); el host entonces no hace nada.
+- `a[data-menu-lang]` con un idioma activo: cambia el idioma de la vista previa en el estado, sin navegar. No se propaga, para que `MenuEnhancements` no guarde la cookie de idioma de la carta pública.
+- Todo lo demás se bloquea (`preventDefault`), también el clic central.
+
+**Una sola vista previa cargada**
+
+- El iframe de la columna lateral solo se crea desde `lg` (`matchMedia("(min-width: 64rem)")`). Por debajo, y antes de hidratar, se pinta el teléfono sin iframe.
+- El de la hoja se crea al abrirla (el `Sheet` monta su contenido al abrirse) con `loading="lazy"`. Desde `lg` la hoja se cierra sola y su `DesignPreview` pasa a `active={false}` (sin iframe) en el mismo render, así que ni durante la animación de cierre hay dos iframes.
+- «Descartar cambios» y «Guardar diseño» cambian el borrador: la vista previa vuelve a lo guardado o pasa a la URL pública del logo nuevo. La URL `blob:` no se revoca mientras siga en el borrador.
+
+**Historial (riesgo aceptado, plantillas-carta-v2 §11)**: las entradas que empujan las plantillas dentro del iframe (hash `#c-…`/`#p-…`, con `pushState` propio) son del historial conjunto de la pestaña. El «atrás» del navegador en Diseño cierra primero la vista abierta en el teléfono; las plantillas toleran `popstate` de entradas antiguas. Las anclas que no gestiona la plantilla, como las categorías, no añaden entradas (ver «Enlaces dentro del teléfono»).
+
+**Accesibilidad**
+
+- `<figure>` con `figcaption` «Vista previa» y, en `sr-only`: «: plantilla {Nombre}, color principal {hex}, acento {automático | hex}, fondo {automático | hex}, tipografía {opción}{, con logo}. Es tu carta con los cambios sin guardar, dentro de un móvil.» (`previewSummary`). No es región viva.
+- El iframe lleva `title="Vista previa de tu carta"`, se enfoca con Tab y se usa con el teclado como una página. El marco es decorativo (`aria-hidden` en altavoz y cámara) y no atrapa el foco.
+- Hoja de móvil: al abrirse, el foco va al título «Vista previa» (`tabIndex={-1}`, anillo con `focus-visible`) y no al iframe, que es el primer enfocable. Con el foco en el iframe, Escape no le llegaría a Radix. Escape cierra la hoja con el foco en la hoja o dentro de la carta (paso 7 del protocolo), y el foco vuelve al botón «Vista previa».
+- «Reintentar» va a tamaño real (`h-11 md:h-9`), fuera del escalado.
+- Pie: «Muestra los cambios sin guardar. La carta pública cambia al guardar.» (`text-sm text-muted-foreground`) y el enlace «Ver mi carta» (`ExternalLinkIcon`, `target="_blank" rel="noopener"`, `sr-only` « (se abre en una pestaña nueva)», `min-h-11 md:min-h-0`).
 
 ### 9.8 Guardado: barra sticky
 

@@ -1,0 +1,15 @@
+/*
+ * CSS propio de la plantilla (ejemplo). Solo tokens y variables --pm-* (spec §3.3.3), sin hex.
+ * Se importa desde la isla base-styles.tsx (cargada con next/dynamic vía islands.tsx), nunca
+ * desde index.tsx: así no entra en la carta de las demás plantillas (README.md, «Islas y CSS»).
+ * Las clases llevan el prefijo de la plantilla (`.pm-<id>-…`): son globales y no deben chocar.
+ */
+.pm-base-heading::after {
+  content: "";
+  display: block;
+  width: 2rem;
+  height: 2px;
+  margin-top: 0.5rem;
+  border-radius: 9999px;
+  background: var(--pm-accent-text);
+}

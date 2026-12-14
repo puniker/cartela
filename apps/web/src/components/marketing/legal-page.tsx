@@ -1,13 +1,16 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { StatusAlert } from "@/components/common/status-alert";
+import { cn } from "@/lib/utils";
 
 import { LEGAL_HOLDER, LEGAL_LAST_UPDATED, LEGAL_LAST_UPDATED_ISO } from "./legal";
+import { LEGAL_LINKS, type LegalHref } from "./links";
 
 /** Marcador visible de dato pendiente: "[PENDIENTE: ...]". */
 export function Pending({ children }: { children: string }) {
   return (
-    <mark className="rounded-sm bg-warning/15 px-1 font-medium text-foreground ring-1 ring-warning/40">
+    <mark className="rounded-xs bg-warning-soft px-1 font-medium text-warning-foreground ring-1 ring-warning/40">
       [PENDIENTE: {children}]
     </mark>
   );
@@ -27,37 +30,95 @@ export function HolderField({ field }: { field: keyof typeof LEGAL_HOLDER }) {
   return <>{value}</>;
 }
 
-/**
- * Estructura común de las páginas legales: layout de lectura como las páginas de docs de shadcn.
- * Los estilos de h2, h3, p, ul, enlaces y código se aplican desde aquí para no repetir clases.
- */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+/** Índice lateral («Índice» del diseño): en escritorio, columna de 240 px; en móvil, fila. */
+function LegalNav({ current }: { current: LegalHref }) {
   return (
-    <article className="mx-auto w-full max-w-3xl px-4 py-12 md:px-6 md:py-20">
-      <header className="space-y-3">
-        <h1 className="scroll-m-20 text-3xl font-semibold tracking-tight md:text-4xl">{title}</h1>
-        <p className="text-sm text-muted-foreground">
-          Última actualización: <time dateTime={LEGAL_LAST_UPDATED_ISO}>{LEGAL_LAST_UPDATED}</time>
-        </p>
-        <StatusAlert tone="warning" title="Borrador pendiente de revisión legal" className="mt-8">
-          Este texto es provisional y debe revisarlo un asesor legal antes de publicar el servicio.
-          Los datos marcados como «[PENDIENTE]» aún no se han completado.
-        </StatusAlert>
-      </header>
-      <div
-        className={[
-          "mt-10 text-base leading-7 text-muted-foreground",
-          "[&_h2]:mt-12 [&_h2]:scroll-m-20 [&_h2]:border-b [&_h2]:pb-2 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-foreground [&_h2:first-child]:mt-0",
-          "[&_h3]:mt-8 [&_h3]:scroll-m-20 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-foreground",
-          "[&_p]:leading-7 [&_p:not(:first-child)]:mt-6 [&_h2+p]:mt-4 [&_h3+p]:mt-3",
-          "[&_ul]:my-6 [&_ul]:ml-6 [&_ul]:list-disc [&_li]:mt-2",
-          "[&_strong]:font-semibold [&_strong]:text-foreground",
-          "[&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4",
-          "[&_code]:rounded [&_code]:bg-muted [&_code]:px-[0.3rem] [&_code]:py-[0.2rem] [&_code]:font-mono [&_code]:text-sm [&_code]:text-foreground",
-        ].join(" ")}
-      >
-        {children}
-      </div>
-    </article>
+    <nav
+      aria-labelledby="legal-nav-title"
+      className="flex flex-col gap-1 lg:sticky lg:top-8 lg:w-[240px] lg:shrink-0 lg:self-start"
+    >
+      <p id="legal-nav-title" className="mb-1 text-xs font-extrabold tracking-[1.2px] text-muted-foreground uppercase">
+        Legal
+      </p>
+      <ul className="flex flex-wrap gap-1 lg:flex-col">
+        {LEGAL_LINKS.map((link) => {
+          const active = link.href === current;
+          return (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-11 items-center rounded-[10px] px-3.5 text-[15px] transition-colors",
+                  active
+                    ? "bg-primary-soft font-bold text-on-primary-soft"
+                    : "font-medium text-foreground hover:bg-muted",
+                )}
+              >
+                {link.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export type LegalPageProps = {
+  title: string;
+  /** Página actual (se marca en el índice con `aria-current`). */
+  current: LegalHref;
+  /** «En pocas palabras»: resumen llano del texto, en la caja amarilla del diseño. */
+  summary: ReactNode;
+  children: ReactNode;
+};
+
+/**
+ * Plantilla de las páginas legales («Legal · Plantilla», diseño 03): índice a la izquierda y
+ * artículo de 720 px con título en Bricolage 44, fecha, resumen y apartados (h2 Bricolage 24,
+ * párrafos 17/28). Los estilos de h2, h3, p, ul, enlaces y código se aplican desde aquí.
+ */
+export function LegalPage({ title, current, summary, children }: LegalPageProps) {
+  return (
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-5 py-8 md:px-8 md:py-14 lg:flex-row lg:justify-center lg:gap-16 xl:px-16">
+      <LegalNav current={current} />
+      <article className="flex min-w-0 flex-col gap-5 lg:w-[720px] lg:max-w-[720px] lg:flex-initial">
+        <header className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
+            <h1 className="font-display text-[34px] leading-tight font-bold tracking-[-1px] text-balance md:text-[44px] md:tracking-[-1.2px]">
+              {title}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Última actualización: <time dateTime={LEGAL_LAST_UPDATED_ISO}>{LEGAL_LAST_UPDATED}</time>
+            </p>
+          </div>
+          <section aria-labelledby="legal-resumen" className="flex flex-col gap-2 rounded-[16px] bg-warning-soft p-5">
+            <h2 id="legal-resumen" className="text-[15px] font-extrabold text-warning-foreground">
+              En pocas palabras
+            </h2>
+            <p className="text-base leading-[25px] text-foreground">{summary}</p>
+          </section>
+          <StatusAlert tone="info" title="Borrador pendiente de revisión legal">
+            Este texto es provisional y debe revisarlo un asesor legal antes de publicar el servicio. Los datos
+            marcados como «[PENDIENTE]» aún no se han completado.
+          </StatusAlert>
+        </header>
+        <div
+          className={cn(
+            "text-[17px] leading-7 text-muted-foreground",
+            "[&_h2]:mt-10 [&_h2]:scroll-m-20 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:leading-tight [&_h2]:font-bold [&_h2]:text-foreground [&_h2:first-child]:mt-0",
+            "[&_h3]:mt-7 [&_h3]:scroll-m-20 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-foreground",
+            "[&_p]:mt-5 [&_p:first-child]:mt-0 [&_h2+p]:mt-4 [&_h3+p]:mt-2",
+            "[&_ul]:mt-5 [&_ul]:list-disc [&_ul]:pl-6 [&_h2+ul]:mt-4 [&_li]:mt-2 [&_li]:pl-1",
+            "[&_strong]:font-semibold [&_strong]:text-foreground",
+            "[&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-primary-hover",
+            "[&_code]:rounded-xs [&_code]:bg-muted [&_code]:px-[0.3rem] [&_code]:py-[0.2rem] [&_code]:font-mono [&_code]:text-[15px] [&_code]:text-foreground",
+          )}
+        >
+          {children}
+        </div>
+      </article>
+    </div>
   );
 }

@@ -9,9 +9,11 @@ import {
   createCategoryRequestSchema,
   createDishRequestSchema,
   dishParamsSchema,
+  menuRevalidationRequestSchema,
   priceSchema,
   qrDesignSchema,
   reorderRequestSchema,
+  setDailyResetRequestSchema,
   setImagePathRequestSchema,
   slugAvailabilityQuerySchema,
   updateBusinessRequestSchema,
@@ -237,6 +239,26 @@ describe("uploadTicketRequestSchema", () => {
     expect(apiError(uploadTicketRequestSchema, { kind: "pdf", content_type: "image/png", size: 10 }).code).toBe(
       "validation_failed",
     );
+  });
+});
+
+describe("setDailyResetRequestSchema", () => {
+  it("booleano obligatorio", () => {
+    expect(setDailyResetRequestSchema.parse({ daily_reset_enabled: true })).toEqual({ daily_reset_enabled: true });
+    for (const input of [{}, { daily_reset_enabled: "true" }, { daily_reset_enabled: 1 }]) {
+      expect(apiError(setDailyResetRequestSchema, input).code).toBe("validation_failed");
+    }
+  });
+});
+
+describe("menuRevalidationRequestSchema (webhook de la web)", () => {
+  it("de 1 a 100 UUID en minúsculas", () => {
+    expect(menuRevalidationRequestSchema.parse({ business_ids: [ID.toUpperCase(), ID2] })).toEqual({
+      business_ids: [ID, ID2],
+    });
+    for (const business_ids of [[], ["no-uuid"], Array.from({ length: 101 }, () => ID)]) {
+      expect(apiError(menuRevalidationRequestSchema, { business_ids }).code).toBe("validation_failed");
+    }
   });
 });
 

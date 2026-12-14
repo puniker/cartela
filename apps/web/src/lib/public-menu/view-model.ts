@@ -1,8 +1,9 @@
 import { BASE_LANGUAGE, type AppLanguage } from "@cartela/shared/languages";
 
-import { getTranslationWithSource } from "@/lib/i18n/translations";
+import { getTranslation, getTranslationWithSource } from "@/lib/i18n/translations";
 import { getDishImageUrl } from "@/lib/api/files";
 
+import { categoryIconFor, type CategoryIconName, type CategoryKind } from "./category-icons";
 import { getMenuTexts } from "./menu-i18n";
 import { formatMenuPrice } from "./price";
 import type { AllergenCatalogEntry, PublicMenu } from "./types";
@@ -20,6 +21,10 @@ export type DishView = {
   isMarketPrice: boolean;
   imageUrl: string | null;
   allergens: AllergenView[];
+  /** Agotado: etiqueta y foto apagada (`PublicMenuDish.soldOut`). */
+  soldOut: boolean;
+  /** El nombre o la descripción salen en castellano por falta de traducción. */
+  hasFallback: boolean;
 };
 
 export type CategoryView = {
@@ -27,6 +32,10 @@ export type CategoryView = {
   /** Ancla de la sección (`#cat-<id>`). */
   anchorId: string;
   name: LocalizedText;
+  /** Icono deducido del nombre en castellano (spec rediseno-v4 D8). */
+  icon: CategoryIconName;
+  /** Bebidas o comida (mismo origen que `icon`): «6 bebidas» / «7 platos». */
+  kind: CategoryKind;
   dishes: DishView[];
 };
 
@@ -74,21 +83,25 @@ export function buildMenuView(
       const allergens = [...dish.allergens]
         .sort((a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER))
         .map((code) => allergenLabel(catalogByCode.get(code), code, lang));
+      const description = localize(dish.translations, "description");
       dishes.push({
         id: dish.id,
         name,
-        description: localize(dish.translations, "description"),
+        description,
         price: formatMenuPrice(dish.price, t.marketPrice),
         isMarketPrice: dish.price === null,
         imageUrl: getDishImageUrl(dish.imagePath),
         allergens,
+        soldOut: dish.soldOut === true,
+        hasFallback: name.isFallback || description?.isFallback === true,
       });
     }
     if (dishes.length === 0) continue;
 
     const name = localize(category.translations, "name");
     if (!name) continue;
-    categories.push({ id: category.id, anchorId: `cat-${category.id}`, name, dishes });
+    const { icon, kind } = categoryIconFor(getTranslation(category.translations, BASE_LANGUAGE, "name"));
+    categories.push({ id: category.id, anchorId: `cat-${category.id}`, name, icon, kind, dishes });
   }
 
   return { categories, hasFallback };

@@ -12,11 +12,12 @@ import { centsToEuros } from "../../../domain/price";
 import type { AppContext } from "../../context";
 
 /**
- * `GET /v1/public/menus/:slug` (antiguo `get_public_menu`, versión 20261113000001):
+ * `GET /v1/public/menus/:slug` (basado en el antiguo `get_public_menu`, versión 20261113000001):
  * - slug con formato no válido → `not_found`;
- * - negocio publicado con ese slug → `ok` con categorías visibles y platos disponibles,
- *   ordenados por `position, created_at, id`, alérgenos por `allergens.position` y
- *   traducciones filtradas por `enabled_languages`;
+ * - negocio publicado con ese slug → `ok` con categorías visibles y todos sus platos (los
+ *   agotados con `is_available: false`), ordenados por `position, created_at, id`, alérgenos
+ *   por `allergens.position` y traducciones filtradas por `enabled_languages`;
+ * - negocio con ese slug y la carta oculta → `unpublished` con sus datos mínimos;
  * - slug antiguo de un negocio publicado → `redirect`;
  * - en otro caso → `not_found`.
  */
@@ -25,10 +26,22 @@ export async function getPublicMenu(ctx: AppContext, rawSlug: string): Promise<P
   if (!isValidSlugFormat(slug)) return { status: "not_found" };
 
   return ctx.uow.run(async (repos) => {
-    const business = await repos.publicMenu.findPublishedBusinessBySlug(slug);
+    const business = await repos.publicMenu.findBusinessBySlug(slug);
     if (!business) {
       const redirectSlug = await repos.publicMenu.findPublishedRedirectSlug(slug);
       return redirectSlug ? { status: "redirect", redirect_slug: redirectSlug } : { status: "not_found" };
+    }
+    if (!business.isPublished) {
+      return {
+        status: "unpublished",
+        business: {
+          id: business.id,
+          name: business.name,
+          logo_path: business.logoPath,
+          primary_color: business.primaryColor,
+          default_language: business.defaultLanguage,
+        },
+      };
     }
 
     const languages = business.enabledLanguages;
@@ -48,6 +61,7 @@ export async function getPublicMenu(ctx: AppContext, rawSlug: string): Promise<P
       image_path: dish.imagePath,
       translations: filterTranslations(dish.translations, languages),
       allergens: [...dish.allergenCodes],
+      is_available: dish.isAvailable,
     });
 
     const publicCategories: PublicMenuCategory[] = categories.map((category) => ({

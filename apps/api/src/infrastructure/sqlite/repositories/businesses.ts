@@ -23,6 +23,8 @@ export function toBusiness(row: BusinessesTable): Business {
     enabledLanguages: JSON.parse(row.enabled_languages) as AppLanguage[],
     plan: row.plan as BusinessPlan,
     isPublished: toBool(row.is_published),
+    dailyResetEnabled: toBool(row.daily_reset_enabled),
+    lastDailyResetOn: row.last_daily_reset_on,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -43,6 +45,8 @@ function toColumns(changes: BusinessChanges): Updateable<BusinessesTable> {
   if (changes.enabledLanguages !== undefined) columns.enabled_languages = JSON.stringify(changes.enabledLanguages);
   if (changes.isPublished !== undefined) columns.is_published = fromBool(changes.isPublished);
   if (changes.logoPath !== undefined) columns.logo_path = changes.logoPath;
+  if (changes.dailyResetEnabled !== undefined) columns.daily_reset_enabled = fromBool(changes.dailyResetEnabled);
+  if (changes.lastDailyResetOn !== undefined) columns.last_daily_reset_on = changes.lastDailyResetOn;
   return columns;
 }
 
@@ -78,6 +82,8 @@ export function createBusinessRepository(db: Db): BusinessRepository {
             enabled_languages: JSON.stringify(business.enabledLanguages),
             plan: business.plan,
             is_published: fromBool(business.isPublished),
+            daily_reset_enabled: fromBool(business.dailyResetEnabled),
+            last_daily_reset_on: business.lastDailyResetOn,
             created_by: business.createdBy,
             created_at: business.createdAt,
             updated_at: business.updatedAt,
@@ -99,6 +105,26 @@ export function createBusinessRepository(db: Db): BusinessRepository {
       } catch (error) {
         return slugTaken(error);
       }
+    },
+    async listDueForDailyReset(day) {
+      const rows = await db
+        .selectFrom("businesses")
+        .select("id")
+        .where("daily_reset_enabled", "=", 1)
+        .where((eb) => eb.or([eb("last_daily_reset_on", "is", null), eb("last_daily_reset_on", "<", day)]))
+        .orderBy("id")
+        .execute();
+      return rows.map((row) => row.id);
+    },
+    async claimDailyReset(businessId, day) {
+      const result = await db
+        .updateTable("businesses")
+        .set({ last_daily_reset_on: day })
+        .where("id", "=", businessId)
+        .where("daily_reset_enabled", "=", 1)
+        .where((eb) => eb.or([eb("last_daily_reset_on", "is", null), eb("last_daily_reset_on", "<", day)]))
+        .executeTakeFirst();
+      return result.numUpdatedRows > 0n;
     },
   };
 }

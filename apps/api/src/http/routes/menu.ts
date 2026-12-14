@@ -182,7 +182,7 @@ export function registerMenuRoutes(app: FastifyInstance, useCases: UseCases): vo
         tags,
         summary: "Crear un plato",
         description:
-          "Se añade al final de su categoría. `price` en euros con 2 decimales como máximo (`null` = según mercado); `allergen_codes` de los 14 de la UE.",
+          "Se añade al final de su categoría. `price` en euros con 2 decimales como máximo (`null` = según mercado); `allergen_codes` de los 14 de la UE. Con `is_available: false` nace agotado (`sold_out_at` = ahora).",
         security,
         params: businessIdParamsSchema,
         body: createDishRequestSchema,
@@ -199,7 +199,8 @@ export function registerMenuRoutes(app: FastifyInstance, useCases: UseCases): vo
       schema: {
         tags,
         summary: "Cambiar un plato",
-        description: "Solo cambian las claves presentes. Si cambia de categoría, va al final de la nueva.",
+        description:
+          "Solo cambian las claves presentes. Si cambia de categoría, va al final de la nueva. Al pasar `is_available` a `false` se fija `sold_out_at` (hora actual) y al volver a `true` se quita.",
         security,
         params: dishParamsSchema,
         body: updateDishRequestSchema,
@@ -207,6 +208,24 @@ export function registerMenuRoutes(app: FastifyInstance, useCases: UseCases): vo
       },
     },
     async (request) => useCases.menu.updateDish(tenantOf(request), request.params.dishId, request.body),
+  );
+
+  r.post(
+    routes.dishDuplicate,
+    {
+      ...write,
+      schema: {
+        tags,
+        summary: "Duplicar un plato",
+        description:
+          "Crea una copia justo debajo del original (los siguientes de la categoría bajan un puesto) con las mismas traducciones (« (copia)» al final del nombre en castellano, recortado a 150 caracteres), precio, alérgenos, disponibilidad (y `sold_out_at`) y categoría. Si tiene foto, se copia el fichero a la carpeta del plato nuevo (`dish-images/{businessId}/{nuevoId}/…`). Devuelve el plato nuevo.",
+        security,
+        params: dishParamsSchema,
+        response: { ...errorResponses(TENANT_ERRORS, ["dish_not_found"]), 201: dishSchema },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await useCases.menu.duplicateDish(tenantOf(request), request.params.dishId)),
   );
 
   r.put(

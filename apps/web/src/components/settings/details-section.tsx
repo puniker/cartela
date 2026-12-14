@@ -1,8 +1,6 @@
 "use client";
 
 import { BUSINESS_NAME_MAX_LENGTH, LOCATION_MAX_LENGTH } from "@cartela/shared/business";
-import { ImageIcon } from "lucide-react";
-import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -15,10 +13,14 @@ import { updateBusinessSettingsAction } from "@/lib/settings/actions";
 import type { BusinessSettingsPatch } from "@/lib/settings/validation";
 import { validateBusinessBasics } from "@/lib/validation";
 
+import { LogoField } from "./logo-field";
 import { SettingsSection } from "./settings-section";
 import type { SaveState } from "./use-settings-save";
 
-/** Nombre y ubicación del local. El logo se cambia en Diseño (`/panel/diseno`), junto a la vista previa. */
+/**
+ * «Datos del local» (Pencil euAYZ): logo (se guarda al momento), nombre y ubicación (con
+ * «Guardar datos»). Salen en la cabecera de la carta y en los carteles del QR.
+ */
 export function DetailsSection({ business }: { business: BusinessSummary }) {
   const [name, setName] = useState(business.name);
   const [location, setLocation] = useState(business.location ?? "");
@@ -64,7 +66,6 @@ export function DetailsSection({ business }: { business: BusinessSummary }) {
       <SettingsSection
         id="ajustes-local"
         title="Datos del local"
-        description="El nombre y la ubicación aparecen en la cabecera de la carta y en la hoja del QR."
         state={state}
         footer={
           <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
@@ -73,12 +74,19 @@ export function DetailsSection({ business }: { business: BusinessSummary }) {
           </Button>
         }
       >
+        <LogoField
+          businessId={business.id}
+          businessName={business.name}
+          primaryColor={business.primary_color}
+          logoPath={business.logo_path}
+        />
         <TextField
           name="name"
           label="Nombre del local"
           required
           maxLength={BUSINESS_NAME_MAX_LENGTH}
           autoComplete="organization"
+          hint="Sale en la cabecera de la carta y en los carteles."
           value={name}
           onChange={(e) => setName(e.target.value)}
           error={fieldErrors.name}
@@ -96,19 +104,6 @@ export function DetailsSection({ business }: { business: BusinessSummary }) {
           error={fieldErrors.location}
           disabled={pending}
         />
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <ImageIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span>
-            El logo se cambia en{" "}
-            <Link
-              href="/panel/diseno"
-              className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring"
-            >
-              Diseño
-            </Link>
-            , junto a la vista previa de la carta.
-          </span>
-        </p>
       </SettingsSection>
     </form>
   );

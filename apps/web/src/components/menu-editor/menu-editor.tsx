@@ -1,120 +1,92 @@
 "use client";
 
 import type { AppLanguage } from "@cartela/shared/languages";
-import { ArrowUpDownIcon, ExternalLinkIcon, EyeOffIcon, PlusIcon, UtensilsCrossedIcon } from "lucide-react";
-import Image from "next/image";
+import { ArrowUpDownIcon, CheckIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import {
   deleteCategoryAction,
   reorderCategoriesAction,
   reorderDishesAction,
   setCategoryVisibilityAction,
-  setDishAvailabilityAction,
 } from "@/app/panel/carta/actions";
-import { toast } from "sonner";
-
-import { AllergenList } from "@/components/allergens/allergen-badge";
+import { PageHeader } from "@/app/panel/_components/page-header";
+import { EmptyState } from "@/components/common/empty-state";
+import { MenuTabs } from "@/components/common/menu-tabs";
 import { StatusAlert } from "@/components/common/status-alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import type { ActionResult } from "@/lib/actions";
-import { formatPrice } from "@/lib/format";
-import { getIncompleteLanguages } from "@/lib/i18n/translations";
-import { categoryName, dishCountLabel, dishName } from "@/lib/menu-editor/labels";
+import { CUSTOMER_PREVIEW_PATH } from "@/lib/design/customer-preview";
+import { countByFilter, filterDishes, isFiltering, type DishFilter } from "@/lib/menu-editor/filters";
+import {
+  categoryName,
+  categoryStatsLabel,
+  dishName,
+  menuSummaryLabel,
+  resultCountLabel,
+} from "@/lib/menu-editor/labels";
 import { SAVE_FAILED } from "@/lib/menu-editor/messages";
-import { applyOrder, moveById, moveItem, positionAnnouncement, type MoveDirection } from "@/lib/menu-editor/reorder";
-import { DISH_FIELDS, missingLanguagesLabel } from "@/lib/menu-editor/translations";
+import { moveById, moveItem, positionAnnouncement, type MoveDirection } from "@/lib/menu-editor/reorder";
+import { categoryHref, MENU_LANGUAGES_PATH, MENU_PATH, newDishHref } from "@/lib/menu-editor/routes";
+import { countSoldOut } from "@/lib/menu-editor/sold-out";
 import type { AllergenOption, EditorCategory, EditorDish } from "@/lib/menu-editor/types";
-import { getDishImageUrl } from "@/lib/api/files";
 import { cn } from "@/lib/utils";
 
-import { AvailabilityToggle } from "./availability-toggle";
+import { CategoryDialog } from "./category-dialog";
 import { CategoryMenu } from "./category-menu";
-import { MOBILE_ACTION_BAR } from "./editor-top-bar";
-import { DragHandle, ReorderButtons, sortableRowClasses } from "./reorder-controls";
+import { DishRow } from "./dish-row";
+import { chipClasses, chipCountClasses, FilterChips } from "./filter-chips";
+import { DragHandle, sortableRowClasses } from "./reorder-controls";
+import { SearchField } from "./search-field";
 import { useDragReorder } from "./use-drag-reorder";
-
-type OptimisticAction =
-  | { type: "availability"; dishId: string; value: boolean }
-  | { type: "categoryVisibility"; categoryId: string; value: boolean }
-  | { type: "reorderCategories"; ids: string[] }
-  | { type: "reorderDishes"; categoryId: string; ids: string[] };
-
-function reducer(state: EditorCategory[], action: OptimisticAction): EditorCategory[] {
-  switch (action.type) {
-    case "availability":
-      return state.map((c) => ({
-        ...c,
-        dishes: c.dishes.map((d) => (d.id === action.dishId ? { ...d, isAvailable: action.value } : d)),
-      }));
-    case "categoryVisibility":
-      return state.map((c) => (c.id === action.categoryId ? { ...c, isVisible: action.value } : c));
-    case "reorderCategories":
-      return applyOrder(state, action.ids);
-    case "reorderDishes":
-      return state.map((c) => (c.id === action.categoryId ? { ...c, dishes: applyOrder(c.dishes, action.ids) } : c));
-  }
-}
+import { showError, useMenuState, UNDO_DURATION } from "./use-menu-state";
 
 export type MenuEditorProps = {
   businessId: string;
-  publicUrl: string;
+  /** Idiomas activos (con el castellano), en orden canónico. */
   languages: AppLanguage[];
   categories: EditorCategory[];
-  /** Textos de los alérgenos (para la lista pequeña de cada plato). */
+  /** Textos de los alérgenos (nombre accesible de los iconos de cada fila). */
   allergens: AllergenOption[];
+  /** Traducciones pendientes («9 sin traducir» de la pestaña Idiomas). */
+  untranslatedCount: number;
   notice?: string | null;
+  /** Categoría elegida al entrar (`?categoria=`). */
+  initialCategoryId?: string | null;
 };
 
-/** Avisos con acción (Deshacer) duran algo más; los errores no se cierran solos (§7.9). */
-const UNDO_DURATION = 6000;
+type DialogState = { categoryId: string | null } | null;
 
-function showError(message: string) {
-  toast.error(message, { duration: Infinity, closeButton: true });
-}
-
-/** Sección visible (para el chip activo y el botón fijo "Añadir plato"). */
-function useActiveSection(ids: string[]): string | null {
-  const [active, setActive] = useState<string | null>(null);
-  const key = ids.join(",");
-  useEffect(() => {
-    const sections = key
-      .split(",")
-      .filter(Boolean)
-      .map((id) => document.getElementById(`categoria-${id}`))
-      .filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0 || typeof IntersectionObserver === "undefined") return;
-    const visible = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) visible.set(entry.target.id, entry.isIntersecting);
-        const first = sections.find((s) => visible.get(s.id));
-        if (first) setActive(first.id.replace(/^categoria-/, ""));
-      },
-      { rootMargin: "-20% 0px -55% 0px" },
-    );
-    sections.forEach((s) => observer.observe(s));
-    return () => observer.disconnect();
-  }, [key]);
-  return active && ids.includes(active) ? active : (ids[0] ?? null);
-}
-
-/** Editor de carta (`/panel/carta`): categorías, platos, disponibilidad y orden. */
-export function MenuEditor({ businessId, publicUrl, languages, categories, allergens, notice }: MenuEditorProps) {
-  const [, startTransition] = useTransition();
-  const [menu, applyOptimistic] = useOptimistic(categories, reducer);
-  const [sortingCategories, setSortingCategories] = useState(false);
-  const [sortingDishesOf, setSortingDishesOf] = useState<string | null>(null);
+/**
+ * Carta · Platos (`/panel/carta`, diseños doPdN, tlCmR, ZvM6w, h07UDy y Z5uGki): cabecera con
+ * contadores, pestañas Platos/Idiomas, buscador y filtros (en el cliente, D12), categorías
+ * (lista con arrastre desde 1280 px; píldoras por debajo) y los platos de la categoría elegida
+ * con su interruptor Disponible/Agotado. Todo cambio va por server action con estado optimista.
+ */
+export function MenuEditor({
+  businessId,
+  languages,
+  categories,
+  allergens,
+  untranslatedCount,
+  notice,
+  initialCategoryId,
+}: MenuEditorProps) {
+  const { menu, run, setAvailability } = useMenuState(businessId, categories);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<DishFilter>("all");
+  const [selectedId, setSelectedId] = useState<string | null>(initialCategoryId ?? null);
+  const [sorting, setSorting] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [dialog, setDialog] = useState<DialogState>(null);
   const [announcement, setAnnouncement] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  // Foco tras mover con Subir/Bajar: se mantiene en el mismo botón del elemento movido.
+  // Foco tras mover con Subir/Bajar: se mantiene en el mismo botón del elemento movido (se
+  // espera a que la fila esté ya en su nueva posición; unos pocos intentos como máximo).
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  // Se espera a que la fila esté ya en su nueva posición (el render optimista puede llegar
-  // después del de la región viva) y se reintenta unas pocas veces como máximo.
   const pendingFocus = useRef<{ key: string; fallback: string; index: number; tries: number } | null>(null);
   useLayoutEffect(() => {
     const pending = pendingFocus.current;
@@ -129,10 +101,33 @@ export function MenuEditor({ businessId, publicUrl, languages, categories, aller
     else buttons.current.get(pending.fallback)?.focus();
   });
 
-  const activeCategoryId = useActiveSection(menu.map((c) => c.id));
-  const activeCategory = menu.find((c) => c.id === activeCategoryId) ?? null;
+  const selected = menu.find((c) => c.id === selectedId) ?? menu[0] ?? null;
+  const allDishes = menu.flatMap((c) => c.dishes);
+  const counts = countByFilter(allDishes, languages);
+  const filtering = isFiltering(query, filter);
+  const results = filtering
+    ? menu.flatMap((category) =>
+        filterDishes(category.dishes, { query, filter, languages }).map((dish) => ({ dish, category })),
+      )
+    : [];
+  const allergenLabels = new Map(allergens.map((a) => [a.code, a.label]));
+  const dialogCategory = dialog?.categoryId ? (menu.find((c) => c.id === dialog.categoryId) ?? null) : null;
 
-  function register(scope: string, id: string) {
+  function selectCategory(id: string) {
+    setSelectedId(id);
+    setQuery("");
+    setFilter("all");
+    setSorting(false);
+    window.history.replaceState(null, "", categoryHref(id));
+  }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    setQuery("");
+    setFilter("all");
+  }
+
+  function registerButton(scope: string, id: string) {
     return (direction: MoveDirection, el: HTMLButtonElement | null) => {
       const key = `${scope}:${id}:${direction}`;
       if (el) buttons.current.set(key, el);
@@ -140,35 +135,29 @@ export function MenuEditor({ businessId, publicUrl, languages, categories, aller
     };
   }
 
-  /** Aplica un cambio optimista y lo persiste; si falla, se revierte solo y se avisa. */
-  function run(action: OptimisticAction, call: () => Promise<ActionResult>, onError?: () => void) {
-    startTransition(async () => {
-      applyOptimistic(action);
-      let result: ActionResult;
-      try {
-        result = await call();
-      } catch {
-        result = { ok: false, error: SAVE_FAILED };
-      }
-      if (!result.ok) {
-        showError(result.error || SAVE_FAILED);
-        onError?.();
-      }
-    });
+  function commitCategoryOrder(list: EditorCategory[], movedId: string) {
+    const ids = list.map((c) => c.id);
+    const index = ids.indexOf(movedId);
+    const moved = list[index];
+    if (moved) setAnnouncement(positionAnnouncement(categoryName(moved), index, ids.length));
+    run({ type: "reorderCategories", ids }, () => reorderCategoriesAction(businessId, ids));
   }
 
-  function setAvailability(dish: EditorDish, value: boolean) {
-    const name = dishName(dish);
-    toast.success(value ? `${name}: disponible. Vuelve a aparecer en la carta.` : `${name}: agotado. Ya no aparece en la carta.`, {
-      duration: UNDO_DURATION,
-      action: { label: "Deshacer", onClick: () => setAvailability({ ...dish, isAvailable: value }, !value) },
-    });
-    run({ type: "availability", dishId: dish.id, value }, () => setDishAvailabilityAction(businessId, dish.id, value));
+  function commitDishOrder(category: EditorCategory, list: EditorDish[], movedId: string, direction?: MoveDirection) {
+    const ids = list.map((d) => d.id);
+    const index = ids.indexOf(movedId);
+    const moved = list[index];
+    if (moved) setAnnouncement(positionAnnouncement(dishName(moved), index, ids.length));
+    if (direction) {
+      const other = direction === "up" ? "down" : "up";
+      pendingFocus.current = { key: `dish:${movedId}:${direction}`, fallback: `dish:${movedId}:${other}`, index, tries: 0 };
+    }
+    run({ type: "reorderDishes", categoryId: category.id, ids }, () => reorderDishesAction(businessId, category.id, ids));
   }
 
   function setCategoryVisibility(category: EditorCategory, value: boolean) {
     const name = categoryName(category);
-    toast.success(value ? `«${name}» vuelve a verse en la carta.` : `«${name}» está oculta. No aparece en la carta.`, {
+    toast.success(value ? `«${name}» vuelve a salir en la carta.` : `«${name}» está oculta: no sale en la carta.`, {
       duration: UNDO_DURATION,
       action: { label: "Deshacer", onClick: () => setCategoryVisibility({ ...category, isVisible: value }, !value) },
     });
@@ -187,438 +176,538 @@ export function MenuEditor({ businessId, publicUrl, languages, categories, aller
     }
   }
 
-  function commitCategoryOrder(list: EditorCategory[], movedId: string, direction?: MoveDirection) {
-    const ids = list.map((c) => c.id);
-    const index = ids.indexOf(movedId);
-    const moved = list[index];
-    if (moved) setAnnouncement(positionAnnouncement(categoryName(moved), index, ids.length));
-    if (direction) {
-      const other = direction === "up" ? "down" : "up";
-      pendingFocus.current = { key: `cat:${movedId}:${direction}`, fallback: `cat:${movedId}:${other}`, index, tries: 0 };
-    }
-    run({ type: "reorderCategories", ids }, () => reorderCategoriesAction(businessId, ids));
-  }
+  const header = (
+    <PageHeader
+      className="max-md:flex-row max-md:items-center max-md:justify-between"
+      title="Carta"
+      description={
+        <span className="max-md:hidden">
+          {menu.length === 0
+            ? "Aún no hay nada. Tus clientes verán «Carta en preparación»."
+            : menuSummaryLabel(menu.length, allDishes.length)}
+        </span>
+      }
+      actions={
+        <>
+          {menu.length > 0 ? (
+            <>
+              <Button
+                variant="neutral"
+                size="icon"
+                className="md:hidden"
+                aria-label="Buscar y filtrar platos"
+                aria-expanded={searchOpen}
+                onClick={() => {
+                  if (searchOpen) closeSearch();
+                  else {
+                    setSearchOpen(true);
+                    setSorting(false);
+                    requestAnimationFrame(() => searchRef.current?.focus());
+                  }
+                }}
+              >
+                <SearchIcon aria-hidden="true" />
+              </Button>
+              <Button
+                variant={sorting ? "default" : "neutral"}
+                size="icon"
+                className="md:hidden"
+                aria-label="Ordenar los platos"
+                aria-pressed={sorting}
+                disabled={!selected || selected.dishes.length < 2}
+                onClick={() => {
+                  closeSearch();
+                  setSorting((v) => !v);
+                }}
+              >
+                <ArrowUpDownIcon aria-hidden="true" />
+              </Button>
+            </>
+          ) : null}
+          <Button asChild variant="secondary" className="max-md:hidden">
+            <Link href={CUSTOMER_PREVIEW_PATH}>
+              <EyeIcon aria-hidden="true" />
+              Ver carta<span className="sr-only"> como cliente</span>
+            </Link>
+          </Button>
+          {selected ? (
+            <Button asChild className="max-md:hidden">
+              <Link href={newDishHref(selected.id)}>
+                <PlusIcon aria-hidden="true" />
+                Añadir plato
+              </Link>
+            </Button>
+          ) : null}
+        </>
+      }
+    />
+  );
 
-  function commitDishOrder(category: EditorCategory, list: EditorDish[], movedId: string, direction?: MoveDirection) {
-    const ids = list.map((d) => d.id);
-    const index = ids.indexOf(movedId);
-    const moved = list[index];
-    if (moved) setAnnouncement(positionAnnouncement(dishName(moved), index, ids.length));
-    if (direction) {
-      const other = direction === "up" ? "down" : "up";
-      pendingFocus.current = { key: `dish:${movedId}:${direction}`, fallback: `dish:${movedId}:${other}`, index, tries: 0 };
-    }
-    run({ type: "reorderDishes", categoryId: category.id, ids }, () =>
-      reorderDishesAction(businessId, category.id, ids),
+  const tabs = (
+    <MenuTabs
+      active="dishes"
+      dishesHref={MENU_PATH}
+      languagesHref={MENU_LANGUAGES_PATH}
+      dishCount={allDishes.length}
+      untranslatedCount={untranslatedCount}
+    />
+  );
+
+  const categoryDialog = (
+    <CategoryDialog
+      businessId={businessId}
+      languages={languages}
+      category={dialogCategory}
+      open={dialog !== null}
+      onOpenChange={(open) => {
+        if (!open) setDialog(null);
+      }}
+      onSaved={(id) => {
+        if (!dialog?.categoryId) selectCategory(id);
+      }}
+    />
+  );
+
+  if (menu.length === 0) {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
+        {tabs}
+        <EmptyMenu onCreate={() => setDialog({ categoryId: null })} />
+        {categoryDialog}
+      </div>
     );
   }
 
-
-  const canSortCategories = menu.length > 1;
-  const allergenLabels = new Map(allergens.map((a) => [a.code, a.label]));
-
   return (
-    <div className="flex flex-col gap-6 max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+    <div className="flex flex-col gap-6">
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
+      {header}
+      {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
+      {tabs}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Carta</h1>
-          <p className="text-sm text-muted-foreground">
-            Toca un plato para editarlo. El interruptor lo marca como agotado al momento.
-          </p>
+      {/* Buscador y filtros: siempre desde 768 px; en móvil, al pulsar la lupa (diseño h07UDy). */}
+      <div className={cn("flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center", !searchOpen && "max-md:hidden")}>
+        <div className="flex items-center gap-2">
+          <SearchField
+            ref={searchRef}
+            value={query}
+            onChange={setQuery}
+            label="Buscar en la carta"
+            placeholder="Buscar en la carta"
+            className="min-w-0 flex-1 md:w-90 md:flex-none"
+          />
+          <Button variant="ghost" className="px-3 md:hidden" onClick={closeSearch}>
+            Cancelar
+          </Button>
         </div>
-        <Button asChild variant="outline">
-          <a href={publicUrl} target="_blank" rel="noopener">
-            <ExternalLinkIcon aria-hidden="true" />
-            Ver carta<span className="sr-only"> pública (se abre en una pestaña nueva)</span>
-          </a>
-        </Button>
+        <FilterChips value={filter} counts={counts} onChange={setFilter} />
       </div>
 
-      {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
-
-      {menu.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <UtensilsCrossedIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>
-              <h2>Tu carta está vacía</h2>
-            </EmptyTitle>
-            <EmptyDescription>Empieza creando una categoría, por ejemplo «Raciones» o «Bebidas».</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button asChild>
-              <Link href="/panel/carta/categorias/nueva">
-                <PlusIcon aria-hidden="true" />
-                Crear categoría
-              </Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
-      ) : sortingCategories ? (
-        <CategorySorter
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[300px_minmax(0,1fr)] xl:items-start xl:gap-6">
+        <CategoryList
           menu={menu}
-          onDone={() => setSortingCategories(false)}
-          register={(id) => register("cat", id)}
-          onMove={(id, direction) => {
-            const result = moveById(menu, id, direction);
-            if (result) commitCategoryOrder(result.list, id, direction);
-          }}
+          selectedId={filtering ? null : (selected?.id ?? null)}
+          onSelect={selectCategory}
+          onCreate={() => setDialog({ categoryId: null })}
           onDrop={(from, to) => {
-            const list = moveItem(menu, from, to);
             const moved = menu[from];
-            if (moved) commitCategoryOrder(list, moved.id);
+            if (moved) commitCategoryOrder(moveItem(menu, from, to), moved.id);
           }}
         />
-      ) : (
-        <>
-          <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:flex-row md:items-center">
-            <nav aria-label="Categorías" className="min-w-0 flex-1">
-              <ul className="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {menu.map((category) => {
-                  const active = category.id === activeCategoryId;
-                  return (
-                    <li key={category.id} className="shrink-0">
-                      <a
-                        href={`#categoria-${category.id}`}
-                        aria-current={active ? "location" : undefined}
-                        className={cn(
-                          "inline-flex h-11 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium outline-none transition-colors md:h-8 md:px-3",
-                          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
-                          active
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "bg-background text-foreground hover:bg-accent hover:text-accent-foreground",
-                        )}
-                      >
-                        {categoryName(category)}
-                        {!category.isVisible ? <span className="sr-only"> (oculta)</span> : null}
-                      </a>
-                    </li>
-                  );
-                })}
-                <li className="shrink-0">
-                  <Link
-                    href="/panel/carta/categorias/nueva"
-                    className={cn(
-                      "inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-full border border-dashed px-4 text-sm font-medium text-muted-foreground outline-none transition-colors md:h-8 md:px-3",
-                      "hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
-                    )}
-                  >
-                    <PlusIcon aria-hidden="true" className="size-4" />
-                    Categoría
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-            {canSortCategories ? (
-              <Button variant="outline" size="sm" className="self-end md:self-auto" onClick={() => setSortingCategories(true)}>
-                Ordenar categorías
-              </Button>
-            ) : null}
-          </div>
+        <CategoryChips
+          menu={menu}
+          selectedId={filtering ? null : (selected?.id ?? null)}
+          onSelect={selectCategory}
+          onCreate={() => setDialog({ categoryId: null })}
+          className={cn((sorting || searchOpen) && "max-md:hidden")}
+        />
 
-          <div className="flex flex-col gap-6">
-            {menu.map((category) => (
-              <CategorySection
-                key={category.id}
-                category={category}
-                languages={languages}
-                allergenLabels={allergenLabels}
-                sorting={sortingDishesOf === category.id}
-                onSortingChange={(on) => setSortingDishesOf(on ? category.id : null)}
-                onAvailability={setAvailability}
-                onVisibility={(value) => setCategoryVisibility(category, value)}
-                onDelete={() => deleteCategory(category)}
-                register={(id) => register("dish", id)}
-                onMove={(id, direction) => {
-                  const result = moveById(category.dishes, id, direction);
-                  if (result) commitDishOrder(category, result.list, id, direction);
-                }}
-                onDrop={(from, to) => {
-                  const list = moveItem(category.dishes, from, to);
-                  const moved = category.dishes[from];
-                  if (moved) commitDishOrder(category, list, moved.id);
-                }}
-              />
-            ))}
-          </div>
-
-          {activeCategory && sortingDishesOf === null ? (
-            <div
-              {...MOBILE_ACTION_BAR}
-              className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
-            >
-              <Button asChild size="lg" className="w-full">
-                <Link href={`/panel/carta/platos/nuevo?categoria=${activeCategory.id}`}>
-                  <PlusIcon aria-hidden="true" />
-                  <span className="truncate">Añadir plato a «{categoryName(activeCategory)}»</span>
-                </Link>
-              </Button>
-            </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          {filtering ? (
+            <section aria-labelledby="carta-resultados" className="flex flex-col gap-3">
+              <h2 id="carta-resultados" aria-live="polite" className="text-[13px] font-bold text-muted-foreground">
+                {resultCountLabel(results.length)}
+              </h2>
+              {results.length === 0 ? (
+                <p className="rounded-[14px] border border-dashed bg-card p-6 text-center text-[15px] text-muted-foreground">
+                  Ningún plato cumple la búsqueda. Prueba con otra palabra u otro filtro.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3 md:max-xl:grid md:max-xl:grid-cols-2">
+                  {results.map(({ dish, category }) => (
+                    <DishRow
+                      key={dish.id}
+                      dish={dish}
+                      languages={languages}
+                      allergenLabels={allergenLabels}
+                      categoryLabel={categoryName(category)}
+                      onAvailability={setAvailability}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : selected ? (
+            <CategoryPanel
+              key={selected.id}
+              category={selected}
+              index={menu.indexOf(selected)}
+              total={menu.length}
+              languages={languages}
+              allergenLabels={allergenLabels}
+              sorting={sorting}
+              onSortingChange={setSorting}
+              onAvailability={setAvailability}
+              onEdit={() => setDialog({ categoryId: selected.id })}
+              onMoveCategory={(direction) => {
+                const result = moveById(menu, selected.id, direction);
+                if (result) commitCategoryOrder(result.list, selected.id);
+              }}
+              onVisibility={(value) => setCategoryVisibility(selected, value)}
+              onDelete={() => deleteCategory(selected)}
+              registerButton={(id) => registerButton("dish", id)}
+              onMoveDish={(id, direction) => {
+                const result = moveById(selected.dishes, id, direction);
+                if (result) commitDishOrder(selected, result.list, id, direction);
+              }}
+              onDropDish={(from, to) => {
+                const moved = selected.dishes[from];
+                if (moved) commitDishOrder(selected, moveItem(selected.dishes, from, to), moved.id);
+              }}
+            />
           ) : null}
-        </>
-      )}
+        </div>
+      </div>
+
+      {selected && !sorting && !searchOpen ? (
+        <Button
+          asChild
+          size="lg"
+          className="fixed right-4 bottom-[calc(var(--panel-tab-bar,0px)+1rem)] z-30 rounded-full shadow-toast md:hidden"
+        >
+          <Link href={newDishHref(selected.id)}>
+            <PlusIcon aria-hidden="true" />
+            Añadir plato
+          </Link>
+        </Button>
+      ) : null}
+
+      {categoryDialog}
     </div>
   );
 }
 
-type SortProps = {
-  register: (id: string) => (direction: MoveDirection, el: HTMLButtonElement | null) => void;
-  onMove: (id: string, direction: MoveDirection) => void;
-  onDrop: (from: number, to: number) => void;
-};
-
-const SORT_HELP = "Usa Subir y Bajar, o arrastra desde el asa. Se guarda al momento.";
-
-/** Fila de una lista en modo ordenar: asa, nombre y Subir/Bajar. */
-function SortableRow({
-  name,
-  index,
-  total,
-  state,
-  handle,
-  onMove,
-  registerButton,
-}: {
-  name: string;
-  index: number;
-  total: number;
-  state: ReturnType<ReturnType<typeof useDragReorder>["itemState"]>;
-  handle: ReturnType<ReturnType<typeof useDragReorder>["handleProps"]>;
-  onMove: (direction: MoveDirection) => void;
-  registerButton: (direction: MoveDirection, el: HTMLButtonElement | null) => void;
-}) {
+/** Carta vacía (diseño tlCmR): estado vacío y los tres pasos. */
+function EmptyMenu({ onCreate }: { onCreate: () => void }) {
+  const steps = [
+    { title: "Crea categorías", text: "Pintxos, Raciones, Bebidas…" },
+    { title: "Añade platos", text: "Nombre, precio y alérgenos. La foto, si quieres." },
+    { title: "Traduce", text: "Cuando tengas un rato, idioma a idioma." },
+  ];
   return (
-    <li
-      data-sortable-item
-      style={state.style}
-      className={cn("flex min-h-14 items-center gap-2 px-2 py-1.5 sm:px-4", sortableRowClasses(state))}
-    >
-      <DragHandle {...handle} />
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
-      <ReorderButtons name={name} index={index} total={total} onMove={onMove} registerButton={registerButton} />
-    </li>
+    <div className="flex flex-col items-center gap-6 py-4 md:py-10">
+      <EmptyState
+        className="w-full max-w-140"
+        title="Tu carta está en blanco"
+        description="Empieza por una categoría, por ejemplo «Pintxos» o «Bebidas», y añade sus platos. En 10 minutos tienes la carta lista."
+        actions={
+          <Button onClick={onCreate}>
+            <PlusIcon aria-hidden="true" />
+            Crear la primera categoría
+          </Button>
+        }
+      />
+      <ol className="grid w-full max-w-190 gap-3 md:grid-cols-3">
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex items-start gap-3 rounded-md border bg-card p-4">
+            <span
+              aria-hidden="true"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-accent text-[15px] font-bold text-on-brand-accent"
+            >
+              {i + 1}
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[15px] font-bold">{step.title}</span>
+              <span className="text-[13px] text-muted-foreground">{step.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
-function CategorySorter({ menu, onDone, register, onMove, onDrop }: SortProps & { menu: EditorCategory[]; onDone: () => void }) {
+/** Lista de categorías (≥ 1280 px): elegir, arrastrar para ordenar y «Nueva categoría». */
+function CategoryList({
+  menu,
+  selectedId,
+  onSelect,
+  onCreate,
+  onDrop,
+}: {
+  menu: EditorCategory[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCreate: () => void;
+  onDrop: (from: number, to: number) => void;
+}) {
   const { listRef, handleProps, itemState } = useDragReorder(onDrop);
   return (
-    <section aria-labelledby="ordenar-categorias">
-      <Card className="gap-0 overflow-hidden py-0">
-        <div className="flex items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
-          <div className="flex flex-col gap-1">
-            <h2 id="ordenar-categorias" className="font-semibold">
-              Ordenar categorías
-            </h2>
-            <p className="text-sm text-muted-foreground">{SORT_HELP}</p>
-          </div>
-          <Button onClick={onDone}>Hecho</Button>
-        </div>
-        <ul ref={listRef} className="divide-y">
-          {menu.map((category, index) => (
-            <SortableRow
+    <nav aria-labelledby="carta-categorias" className="flex flex-col gap-1 rounded-lg border bg-card p-3 max-xl:hidden">
+      <div className="flex items-baseline justify-between gap-2 px-2 pt-2 pb-3">
+        <h2 id="carta-categorias" className="text-[13px] font-bold text-muted-foreground">
+          Categorías
+        </h2>
+        {menu.length > 1 ? (
+          <span className="text-xs text-muted-foreground">
+            Arrastra para ordenar<span className="sr-only"> o usa «Más opciones» de cada categoría</span>
+          </span>
+        ) : null}
+      </div>
+      <ul ref={listRef} className="flex flex-col gap-1">
+        {menu.map((category, index) => {
+          const active = category.id === selectedId;
+          const soldOut = countSoldOut(category.dishes);
+          const state = itemState(index);
+          return (
+            <li
               key={category.id}
-              name={categoryName(category)}
-              index={index}
-              total={menu.length}
-              state={itemState(index)}
-              handle={handleProps(index)}
-              onMove={(direction) => onMove(category.id, direction)}
-              registerButton={register(category.id)}
-            />
-          ))}
-        </ul>
-      </Card>
-    </section>
+              data-sortable-item
+              style={state.style}
+              className={cn(
+                "flex h-12 items-center gap-1 rounded-md pr-1 pl-1",
+                active ? "bg-primary-soft text-on-primary-soft" : "text-foreground",
+                sortableRowClasses(state),
+              )}
+            >
+              {menu.length > 1 ? <DragHandle {...handleProps(index)} className="h-11 w-6" /> : null}
+              <button
+                type="button"
+                aria-current={active ? "true" : undefined}
+                onClick={() => onSelect(category.id)}
+                className={cn(
+                  "flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left text-[15px] outline-none hover:underline",
+                  "focus-visible:ring-[3px] focus-visible:ring-ring",
+                  active ? "font-bold" : "font-medium",
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">{categoryName(category)}</span>
+                {!category.isVisible ? (
+                  <span className="flex shrink-0 text-muted-foreground">
+                    <EyeOffIcon aria-hidden="true" className="size-4" />
+                    <span className="sr-only">, oculta en la carta</span>
+                  </span>
+                ) : null}
+                {soldOut > 0 ? (
+                  <span className="size-2 shrink-0 rounded-full bg-foreground">
+                    <span className="sr-only">{soldOut === 1 ? ", 1 agotado" : `, ${soldOut} agotados`}</span>
+                  </span>
+                ) : null}
+                <span className={cn("text-[13px] font-bold tabular-nums", active ? "" : "text-muted-foreground")}>
+                  {category.dishes.length}
+                  <span className="sr-only"> {category.dishes.length === 1 ? "plato" : "platos"}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={onCreate}
+        className="mt-1 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-dashed border-border-strong text-[15px] font-bold text-primary outline-none hover:bg-primary-soft focus-visible:ring-[3px] focus-visible:ring-ring"
+      >
+        <PlusIcon aria-hidden="true" className="size-4.5" />
+        Nueva categoría
+      </button>
+    </nav>
   );
 }
 
-function CategorySection({
+/** Píldoras de categoría (< 1280 px), con desplazamiento horizontal. */
+function CategoryChips({
+  menu,
+  selectedId,
+  onSelect,
+  onCreate,
+  className,
+}: {
+  menu: EditorCategory[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCreate: () => void;
+  className?: string;
+}) {
+  return (
+    <nav aria-label="Categorías" className={cn("-mx-4 md:-mx-7 xl:hidden", className)}>
+      <ul className="flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] md:px-7 [&::-webkit-scrollbar]:hidden">
+        {menu.map((category) => {
+          const active = category.id === selectedId;
+          return (
+            <li key={category.id} className="shrink-0">
+              <button
+                type="button"
+                aria-current={active ? "true" : undefined}
+                onClick={() => onSelect(category.id)}
+                className={chipClasses(active)}
+              >
+                {categoryName(category)}
+                {!category.isVisible ? <span className="sr-only"> (oculta)</span> : null}
+                <span className={chipCountClasses(active)}>
+                  {category.dishes.length}
+                  <span className="sr-only"> {category.dishes.length === 1 ? "plato" : "platos"}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        <li className="shrink-0">
+          <button
+            type="button"
+            onClick={onCreate}
+            className={cn(chipClasses(false), "border-[1.5px] border-dashed border-border-strong text-primary")}
+          >
+            <PlusIcon aria-hidden="true" className="size-4" />
+            Nueva categoría
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+/** Cabecera y platos de la categoría elegida. */
+function CategoryPanel({
   category,
+  index,
+  total,
   languages,
   allergenLabels,
   sorting,
   onSortingChange,
   onAvailability,
+  onEdit,
+  onMoveCategory,
   onVisibility,
   onDelete,
-  register,
-  onMove,
-  onDrop,
-}: SortProps & {
+  registerButton,
+  onMoveDish,
+  onDropDish,
+}: {
   category: EditorCategory;
+  index: number;
+  total: number;
   languages: AppLanguage[];
-  allergenLabels: Map<string, string>;
+  allergenLabels: ReadonlyMap<string, string>;
   sorting: boolean;
-  onSortingChange: (on: boolean) => void;
+  onSortingChange: (sorting: boolean) => void;
   onAvailability: (dish: EditorDish, value: boolean) => void;
+  onEdit: () => void;
+  onMoveCategory: (direction: MoveDirection) => void;
   onVisibility: (value: boolean) => void;
   onDelete: () => Promise<void>;
+  registerButton: (id: string) => (direction: MoveDirection, el: HTMLButtonElement | null) => void;
+  onMoveDish: (id: string, direction: MoveDirection) => void;
+  onDropDish: (from: number, to: number) => void;
 }) {
   const name = categoryName(category);
-  const headingId = `categoria-${category.id}-titulo`;
-  const { listRef, handleProps, itemState } = useDragReorder(onDrop);
-  const addHref = `/panel/carta/platos/nuevo?categoria=${category.id}`;
+  const { listRef, handleProps, itemState } = useDragReorder(onDropDish);
+  const canSort = category.dishes.length > 1;
+  const titleId = `categoria-${category.id}-titulo`;
 
   return (
-    <section id={`categoria-${category.id}`} aria-labelledby={headingId} className="scroll-mt-28">
-      <Card className="gap-0 overflow-hidden py-0">
-        <div className="flex items-center gap-2 border-b py-2 pl-4 pr-2 sm:pl-6">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 py-1">
-            <h2 id={headingId} className="font-semibold">
-              {name}
-            </h2>
-            <Badge variant="secondary">{dishCountLabel(category.dishes.length)}</Badge>
-            {!category.isVisible ? (
-              <Badge variant="outline">
-                <EyeOffIcon aria-hidden="true" />
-                Oculta<span className="sr-only"> en la carta</span>
-              </Badge>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {sorting ? (
-              <Button size="sm" onClick={() => onSortingChange(false)}>
-                Hecho
-              </Button>
-            ) : category.dishes.length > 1 ? (
-              <Button variant="ghost" size="sm" onClick={() => onSortingChange(true)}>
-                <ArrowUpDownIcon aria-hidden="true" />
-                Ordenar<span className="sr-only"> los platos de {name}</span>
-              </Button>
-            ) : null}
-            {!sorting ? <CategoryMenu category={category} onVisibility={onVisibility} onDelete={onDelete} /> : null}
-          </div>
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-center gap-2 py-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id={titleId} className="font-display text-[22px] leading-tight font-bold xl:text-[26px]">
+            {name}
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            {categoryStatsLabel(category.dishes.length, countSoldOut(category.dishes))}
+          </span>
+          {!category.isVisible ? (
+            <Badge variant="neutral" className="self-center">
+              <EyeOffIcon aria-hidden="true" />
+              Oculta<span className="sr-only"> en la carta</span>
+            </Badge>
+          ) : null}
         </div>
+        <Button variant="ghost" onClick={onEdit} className="max-md:size-11 max-md:px-0">
+          <PencilIcon aria-hidden="true" />
+          <span className="max-md:sr-only">Editar categoría</span>
+        </Button>
+        <CategoryMenu
+          category={category}
+          index={index}
+          total={total}
+          onMove={onMoveCategory}
+          onSortDishes={canSort ? () => onSortingChange(true) : undefined}
+          onVisibility={onVisibility}
+          onDelete={onDelete}
+        />
+      </div>
 
-        {category.dishes.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-sm text-muted-foreground">Aún no hay platos en «{name}».</p>
-            <Button asChild variant="outline">
-              <Link href={addHref}>
-                <PlusIcon aria-hidden="true" />
-                Añadir plato
-              </Link>
-            </Button>
-          </div>
-        ) : sorting ? (
-          <>
-            <p className="border-b px-4 py-2 text-sm text-muted-foreground sm:px-6">{SORT_HELP}</p>
-            <ul ref={listRef} className="divide-y">
-              {category.dishes.map((dish, index) => (
-                <SortableRow
-                  key={dish.id}
-                  name={dishName(dish)}
-                  index={index}
-                  total={category.dishes.length}
-                  state={itemState(index)}
-                  handle={handleProps(index)}
-                  onMove={(direction) => onMove(dish.id, direction)}
-                  registerButton={register(dish.id)}
-                />
-              ))}
-            </ul>
-          </>
-        ) : (
-          <ul className="divide-y">
-            {category.dishes.map((dish) => (
+      {sorting && canSort ? (
+        <div className="flex items-center gap-3 rounded-md bg-primary-soft p-4 text-on-primary-soft">
+          <p className="flex-1 text-[15px]">
+            Ordena los platos de «{name}» con Subir y Bajar, o arrastrando desde el asa. Se guarda al momento.
+          </p>
+          <Button size="sm" onClick={() => onSortingChange(false)}>
+            <CheckIcon aria-hidden="true" />
+            Hecho
+          </Button>
+        </div>
+      ) : null}
+
+      {category.dishes.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-[14px] border border-dashed bg-card px-4 py-8 text-center">
+          <p className="text-[15px] text-muted-foreground">Aún no hay platos en «{name}».</p>
+          <Button asChild variant="secondary">
+            <Link href={newDishHref(category.id)}>
+              <PlusIcon aria-hidden="true" />
+              Añadir plato
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        <ul
+          ref={listRef}
+          aria-label={`Platos de ${name}`}
+          className={cn("flex flex-col gap-3", !sorting && "md:max-xl:grid md:max-xl:grid-cols-2")}
+        >
+          {category.dishes.map((dish, i) => {
+            const state = itemState(i);
+            return (
               <DishRow
                 key={dish.id}
                 dish={dish}
                 languages={languages}
                 allergenLabels={allergenLabels}
                 onAvailability={onAvailability}
+                drag={
+                  canSort
+                    ? { handle: handleProps(i), style: state.style, className: sortableRowClasses(state), always: sorting }
+                    : undefined
+                }
+                reorder={
+                  sorting && canSort
+                    ? {
+                        index: i,
+                        total: category.dishes.length,
+                        onMove: (direction) => onMoveDish(dish.id, direction),
+                        registerButton: registerButton(dish.id),
+                      }
+                    : undefined
+                }
               />
-            ))}
-          </ul>
-        )}
-
-        {category.dishes.length > 0 && !sorting ? (
-          <div className="border-t px-2 py-1 max-md:hidden">
-            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-              <Link href={addHref}>
-                <PlusIcon aria-hidden="true" />
-                Añadir plato<span className="sr-only"> a {name}</span>
-              </Link>
-            </Button>
-          </div>
-        ) : null}
-      </Card>
-    </section>
-  );
-}
-
-function DishRow({
-  dish,
-  languages,
-  allergenLabels,
-  onAvailability,
-}: {
-  dish: EditorDish;
-  languages: AppLanguage[];
-  allergenLabels: Map<string, string>;
-  onAvailability: (dish: EditorDish, value: boolean) => void;
-}) {
-  const name = dishName(dish);
-  const price = formatPrice(dish.price) ?? "Según mercado";
-  const missing = getIncompleteLanguages(dish.translations, languages, DISH_FIELDS).length;
-  const imageUrl = getDishImageUrl(dish.imagePath);
-  const allergenItems = dish.allergens.map((code) => ({ code, label: allergenLabels.get(code) ?? code }));
-
-  return (
-    <li
-      id={`plato-${dish.id}`}
-      className={cn(
-        // El enlace se extiende a toda la fila (after:inset-0); el Switch queda por encima.
-        "relative flex min-h-16 scroll-mt-28 items-center gap-3 py-2 pl-4 pr-2 transition-colors hover:bg-muted/50 sm:pl-6",
-        !dish.isAvailable && "bg-muted/40",
+            );
+          })}
+        </ul>
       )}
-    >
-      {imageUrl ? (
-        <Image
-          src={imageUrl}
-          alt=""
-          width={48}
-          height={48}
-          sizes="48px"
-          className={cn("size-12 shrink-0 rounded-md border bg-muted object-cover", !dish.isAvailable && "opacity-60")}
-        />
-      ) : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Link
-          href={`/panel/carta/platos/${dish.id}`}
-          className={cn(
-            "line-clamp-2 text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-[inherit]",
-            "focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset",
-            !dish.isAvailable && "text-muted-foreground",
-          )}
-        >
-          <span className="sr-only">Editar </span>
-          {name}
-        </Link>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          <span className="tabular-nums">{price}</span>
-          {missing > 0 ? (
-            <Badge variant="outline">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />
-              {missingLanguagesLabel(missing)}
-            </Badge>
-          ) : null}
-        </div>
-        <AllergenList
-          items={allergenItems}
-          label={`Alérgenos de ${name}`}
-          className="gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground"
-          iconClassName="size-3.5 shrink-0"
-        />
-      </div>
-      <AvailabilityToggle checked={dish.isAvailable} dishName={name} onChange={(value) => onAvailability(dish, value)} />
-    </li>
+    </section>
   );
 }

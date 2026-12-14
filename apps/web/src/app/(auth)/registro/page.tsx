@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, getPostLoginPath } from "@/lib/auth/session";
 import { firstParam, safeNextPath, withNext } from "@/lib/navigation";
 
-import { AuthCard, authLinkClass } from "../_components/auth-card";
+import { AuthFooterLink, AuthScreen, authLinkClass } from "../_components/auth-screen";
 import { Divider } from "../_components/divider";
 import { GoogleButton } from "../_components/google-button";
 import { SignupForm } from "../_components/signup-form";
@@ -24,16 +24,16 @@ export default async function SignupPage({ searchParams }: PageProps<"/registro"
   if (await getCurrentUser().catch(() => null)) redirect(await getPostLoginPath(next));
 
   return (
-    <AuthCard title="Crea tu cuenta" description="Gratis y en pocos minutos. Sin tarjeta.">
-      <GoogleButton next={next} label="Registrarme con Google" />
+    <AuthScreen title="Crea tu carta gratis" description="En 10 minutos la tienes lista. Sin instalar nada.">
+      <GoogleButton next={next} />
       <Divider label="o con tu email" />
       <SignupForm next={next} defaultEmail={email} />
-      <p className="text-center text-sm text-muted-foreground">
-        ¿Ya tienes cuenta?{" "}
+      <AuthFooterLink>
+        ¿Ya tienes cuenta?
         <Link href={withNext("/login", next)} className={authLinkClass}>
-          Inicia sesión
+          Entra
         </Link>
-      </p>
-    </AuthCard>
+      </AuthFooterLink>
+    </AuthScreen>
   );
 }

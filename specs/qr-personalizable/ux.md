@@ -107,7 +107,7 @@ Carga: añadir `app/panel/qr/loading.tsx` con `Skeleton`s (cabecera, card de dir
 
 - Bandeja: `rounded-lg border bg-muted p-3` (el `muted` separa el QR de fondo blanco del `card` en claro y en oscuro). El QR se pinta con los colores del diseño (son datos validados, no tokens) y su propia zona de silencio.
 - Se renderiza con `renderQrSvg` (memoizado por `design` + `url` + `logo`); el mismo SVG alimenta la columna de escritorio, la tira, el diálogo y las miniaturas de plantillas. Se puede pintar dos veces (tira y columna) porque una de las dos está `display:none`.
-- Accesibilidad: contenedor `role="img"` con `aria-label="Vista previa del código QR de la carta de {nombre}"` y `aria-describedby="qr-preview-desc"`, donde `#qr-preview-desc` (`sr-only`, NO live) describe el diseño: «Módulos {cuadrados|redondeados|puntos}, ojos con marco {cuadrado|redondeado|circular} y centro {cuadrado|redondeado|circular}, {sin título|título «{texto}» arriba|abajo}, {sin icono|con el logo del local|con icono de {nombre}} {al 22 %}.» El SVG interior lleva `aria-hidden="true"`.
+- Accesibilidad: contenedor `role="img"` con `aria-label="Vista previa del código QR de la carta de {nombre}"` y `aria-describedby="qr-preview-desc"`, donde `#qr-preview-desc` (`sr-only`, NO live) describe el diseño: «Módulos {cuadrados|redondeados|puntos}, ojos con marco {cuadrado|redondeado|circular} y centro {cuadrado|redondeado|circular}, {sin título|título «{texto}» arriba|abajo}, {sin icono|con el logo del local|con el símbolo de Cartela|con icono de {nombre}} {al 22 %}.» El SVG interior lleva `aria-hidden="true"`.
 
 ---
 
@@ -173,6 +173,7 @@ Las ilustraciones salen del mismo código de formas de `render-svg.ts` (un módu
 
    | `icon_preset` | Texto | lucide-react |
    |---|---|---|
+   | `cartela` | Cartela | — (`LogoSymbol` de `components/brand/logo`; en el QR, relleno en una tinta) |
    | `cubiertos` | Cubiertos | `UtensilsCrossed` |
    | `copa` | Copa | `Wine` |
    | `cafe` | Café | `Coffee` |
@@ -229,7 +230,7 @@ En escritorio, debajo del badge, lista compacta (`ul.text-sm`, un `li` por aviso
 
 ### 3.7 Restablecer diseño
 
-- Al final de los controles: `Button variant="outline"` con `RotateCcwIcon` «Restablecer diseño» + `FieldDescription` «Vuelve al QR negro sobre blanco, sin título ni icono.»
+- Al final de los controles: `Button variant="outline"` con `RotateCcwIcon` «Restablecer diseño» + `FieldDescription` «Vuelve al QR negro sobre blanco, sin título y con el símbolo de Cartela.» (rediseño v4: el diseño por defecto lleva el símbolo de Cartela en el centro)
 - **Sin confirmación** (principio «deshacer antes que confirmar»: no se pierde nada hasta guardar). Al pulsar: el estado pasa a `DEFAULT_QR_DESIGN` y `toast("Diseño restablecido. Guárdalo para aplicarlo.", { action: { label: "Deshacer", onClick: <vuelve al diseño anterior> } })`.
 - `aria-disabled="true"` (y sin efecto) si el diseño en edición ya es el por defecto.
 

@@ -1,0 +1,69 @@
+01-marca/x6ZPW.png | Componentes de marca
+01-marca/M9U1MF.png | Marca · Identidad
+01-marca/VYQ0b.png | Índice de la propuesta
+02-sistema/U7IL6.png | Banco de fotos
+02-sistema/fP1Tv.png | Componentes
+02-sistema/YHryl.png | Claro y oscuro
+02-sistema/BNTVN.png | QR de muestra
+03-landing-y-legal/Q8YWqT.png | Landing · Escritorio
+03-landing-y-legal/jTiFT.png | Landing · Móvil
+03-landing-y-legal/Rc2og.png | Legal · Plantilla (Privacidad)
+04-acceso-y-onboarding/k5q8OH.png | Acceso · Entrar (escritorio)
+04-acceso-y-onboarding/BaGfg.png | Acceso · Crear cuenta (móvil)
+04-acceso-y-onboarding/nH7K9.png | Acceso · Crear cuenta con errores (móvil)
+04-acceso-y-onboarding/oZnoQ.png | Acceso · Recuperar contraseña (móvil)
+04-acceso-y-onboarding/o6cSB.png | Acceso · Nueva contraseña (móvil)
+04-acceso-y-onboarding/qe5ZP.png | Onboarding · 1 Nombre del local
+04-acceso-y-onboarding/A4iHX9.png | Onboarding · 2 Logo
+04-acceso-y-onboarding/lP09E.png | Onboarding · 3 Ubicación
+04-acceso-y-onboarding/oopCh.png | Onboarding · Listo
+04-acceso-y-onboarding/A7rGuG.png | Onboarding · 1 Nombre del local (escritorio)
+04-acceso-y-onboarding/ehSRU.png | Onboarding · 1 Nombre del local · Dirección ocupada (escritorio)
+04-acceso-y-onboarding/zRLXU.png | Onboarding · 2 Logo (escritorio)
+04-acceso-y-onboarding/sj9YA.png | Onboarding · 2 Logo · Subiendo (escritorio)
+04-acceso-y-onboarding/ocMRD.png | Onboarding · 3 Ubicación (escritorio)
+04-acceso-y-onboarding/R8QMr.png | Onboarding · Listo (escritorio)
+04-acceso-y-onboarding/X1gMkn.png | Onboarding · 1 Nombre del local · Nombre vacío (escritorio)
+05-panel-escritorio/dipJ4.png | Panel · Inicio
+05-panel-escritorio/doPdN.png | Panel · Carta
+05-panel-escritorio/eVTMn.png | Panel · Editar plato (traduciendo)
+05-panel-escritorio/QcUCb.png | Panel · Nuevo plato (error de formulario)
+05-panel-escritorio/tlCmR.png | Panel · Carta vacía (primer día)
+05-panel-escritorio/Ir1Qw.png | Panel · Editar categoría (diálogo)
+05-panel-escritorio/S1V8xA.png | Panel · Diseño de la carta
+05-panel-escritorio/Dl3YS.png | Panel · QR y carteles
+05-panel-escritorio/WdToP.png | Panel · Carta · Idiomas
+05-panel-escritorio/euAYZ.png | Panel · Ajustes del local
+05-panel-escritorio/V2PrT.png | Panel · Ajustes · Cambiar dirección (diálogo)
+05-panel-escritorio/t9t0en.png | Panel · Equipo (próximamente)
+05-panel-escritorio/X8rrzK.png | Vista previa · Ver como cliente
+05-panel-escritorio/T1E3F.png | Panel · Carta (modo oscuro)
+05-panel-escritorio/GzYsO.png | Panel · Visitas
+05-panel-escritorio/jEmgK.png | Panel · Visitas (sin datos)
+05-panel-escritorio/vPPum.png | Panel · Visitas · Mes sin visitas (detalle)
+05-panel-escritorio/o5u4c.png | Panel · Diseño de la carta · Viendo plantilla próximamente
+06-panel-movil-y-tablet/CsGdd.png | Móvil · Inicio
+06-panel-movil-y-tablet/ZvM6w.png | Móvil · Carta
+06-panel-movil-y-tablet/h07UDy.png | Móvil · Buscar y marcar agotado
+06-panel-movil-y-tablet/yFOCi.png | Móvil · Editar plato
+06-panel-movil-y-tablet/O6QpwR.png | Móvil · Más
+06-panel-movil-y-tablet/gP3OV.png | Móvil · Carta (modo oscuro)
+06-panel-movil-y-tablet/Z5uGki.png | Tablet · Carta en servicio (horizontal)
+06-panel-movil-y-tablet/u5dFk.png | Móvil · Visitas
+06-panel-movil-y-tablet/Z4K8BZ.png | Móvil · Carta · Idiomas
+07-carta-publica/SpnUX.png | Componentes carta
+07-carta-publica/ecEiO.png | Mantel · Carta (restaurante)
+07-carta-publica/gl1GR.png | Mantel · Elegir idioma
+07-carta-publica/xmNco.png | Mantel · Final de la carta (EN)
+07-carta-publica/g6R8G.png | Noche · Portada (bar de copas, EN)
+07-carta-publica/z50FyT.png | Noche · Categoría
+07-carta-publica/e2S5lP.png | Noche · Ficha de bebida
+07-carta-publica/QDXBj.png | Mañana · Carta (cafetería y zumos)
+07-carta-publica/HTDpD.png | Mañana · Ficha de plato (hoja)
+07-carta-publica/Lc0Uc.png | Estado · Carta no disponible
+07-carta-publica/xL6eZ.png | Estado · Carta vacía
+07-carta-publica/ozeHl.png | Estado · Dirección no existe
+07-carta-publica/lrgDd.png | Ficha · Mantel
+07-carta-publica/CBj0V.png | Ficha · Noche
+07-carta-publica/zyKg6.png | Ficha · Mañana
+07-carta-publica/nbyc7.png | Ficha · Estados de la carta

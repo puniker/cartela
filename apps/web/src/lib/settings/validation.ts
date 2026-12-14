@@ -1,5 +1,5 @@
 /**
- * Validación de los ajustes del local (`/panel/ajustes`, `/panel/idiomas` y `/panel/diseno`). Pura: se usa en el cliente para
+ * Validación de los ajustes del local (`/panel/ajustes`, `/panel/carta/idiomas` y `/panel/diseno`). Pura: se usa en el cliente para
  * dar errores al momento y en la server action como barrera antes de llamar a la API
  * (`PATCH /v1/businesses/:id`, que sigue siendo quien manda).
  *
@@ -16,7 +16,7 @@ import {
 import { BASE_LANGUAGE, isAppLanguage, normalizeEnabledLanguages, type AppLanguage } from "@cartela/shared/languages";
 
 import { mapFieldErrors } from "@/lib/errors";
-import type { MenuTemplateId } from "@/lib/menu-colors";
+import { isMenuTemplateId, MENU_TEMPLATE_IDS } from "@/lib/public-menu/template";
 import { getSlugProblem, SLUG_PROBLEM_MESSAGES } from "@/lib/slug";
 
 /** Campos del negocio que el panel puede actualizar (sin `logo_path`: va por `setBusinessLogoAction`). */
@@ -70,22 +70,22 @@ export type BusinessSettingsPatch = {
 };
 
 
-export const FREE_TEMPLATE_IDS: readonly MenuTemplateId[] = ["clasica", "moderna", "minimal"];
+/** Plantilla con diseño implementado (manifiestos de `components/public-menu/templates/`). */
+export { isMenuTemplateId };
 
-export function isMenuTemplateId(value: unknown): value is MenuTemplateId {
-  return typeof value === "string" && (FREE_TEMPLATE_IDS as readonly string[]).includes(value);
-}
-
-/** Muestras de color predefinidas (design/plantillas-carta.md §2.4). */
+/**
+ * Muestras del «Color del local» (Pencil, «Diseño de la carta»): tonos medios-oscuros que
+ * funcionan como texto y como fondo de botón. Excepción de hex documentada en
+ * design/sistema-visual.md §3.1 (muestras del selector de color).
+ */
 export const COLOR_SWATCHES: readonly { hex: string; name: string }[] = [
-  { hex: "#1F4E79", name: "Azul marino" },
-  { hex: "#0E6B58", name: "Verde" },
-  { hex: "#8B1E3F", name: "Granate" },
-  { hex: "#B42318", name: "Rojo" },
-  { hex: "#C2410C", name: "Teja" },
-  { hex: "#6B4F2A", name: "Marrón" },
-  { hex: "#1C1A17", name: "Negro" },
-  { hex: "#4D7C0F", name: "Oliva" },
+  { hex: "#1D4D3A", name: "Verde botella" },
+  { hex: "#7A1F2B", name: "Granate" },
+  { hex: "#1F3F8F", name: "Azul" },
+  { hex: "#A8452A", name: "Teja" },
+  { hex: "#8A6A12", name: "Mostaza" },
+  { hex: "#5B2A86", name: "Morado" },
+  { hex: "#1E2A1C", name: "Casi negro" },
 ];
 
 /**
@@ -131,7 +131,7 @@ export const SETTINGS_MESSAGES = {
   nameTooLong: `Máximo ${BUSINESS_NAME_MAX_LENGTH} caracteres.`,
   locationTooLong: `Máximo ${LOCATION_MAX_LENGTH} caracteres.`,
   templateUnknown: "Elige una de las plantillas disponibles.",
-  templatePremium: "Esa plantilla es del plan de pago. Elige Clásica, Moderna o Minimal.",
+  templatePremium: "Esa plantilla todavía no está disponible. Elige una de las demás.",
   colorInvalid: "Escribe el color con el formato #RRGGBB, por ejemplo #1F4E79.",
   fontInvalid: "Elige una de las tipografías disponibles.",
   languagesInvalid: "Algún idioma no es válido.",
@@ -187,10 +187,13 @@ export function validateSettingsPatch(patch: unknown, context: SettingsContext):
 
   if (input.template_id !== undefined) {
     const id = typeof input.template_id === "string" ? input.template_id : "";
-    const catalog = context.templates ?? FREE_TEMPLATE_IDS.map((t) => ({ id: t, is_premium: false }));
+    // Sin catálogo de la API: las implementadas, como gratuitas (la API valida de nuevo).
+    const catalog = context.templates ?? MENU_TEMPLATE_IDS.map((t) => ({ id: t, is_premium: false }));
     const template = catalog.find((t) => t.id === id);
     if (!template) fieldErrors.template_id = SETTINGS_MESSAGES.templateUnknown;
     else if (template.is_premium) fieldErrors.template_id = SETTINGS_MESSAGES.templatePremium;
+    // Gratuita en la BD pero sin diseño en la web: no se ofrece ni se guarda.
+    else if (!isMenuTemplateId(id)) fieldErrors.template_id = SETTINGS_MESSAGES.templateUnknown;
     else update.template_id = id;
   }
 

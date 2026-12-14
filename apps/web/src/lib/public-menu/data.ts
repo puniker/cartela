@@ -17,8 +17,9 @@ import type { AllergenCatalogEntry, PublicMenuResult } from "./types";
 
 /**
  * Carta de un slug (ya en minúsculas), `GET /v1/public/menus/:slug`. Se cachea con
- * `menu-slug:<slug>` siempre y, si existe, con `menu:<business_id>`: las server actions del
- * panel invalidan ambas. Los errores de red/API se lanzan (no se cachean) y los recoge `error.tsx`.
+ * `menu-slug:<slug>` siempre y, si trae negocio (`ok` o carta oculta, `unpublished`), con
+ * `menu:<business_id>`: las server actions del panel invalidan ambas (al volver a publicar, la
+ * carta aparece al momento). Los errores de red/API se lanzan (no se cachean) y los recoge `error.tsx`.
  */
 export async function getPublicMenu(slug: string): Promise<PublicMenuResult> {
   "use cache";
@@ -28,6 +29,7 @@ export async function getPublicMenu(slug: string): Promise<PublicMenuResult> {
   const raw = await apiFetchAnonymous<unknown>(apiRoutes.publicMenu(slug));
   const result = normalizePublicMenu(raw);
   if (result.status === "ok") cacheTag(menuTag(result.menu.business.id));
+  if (result.status === "unpublished") cacheTag(menuTag(result.business.id));
   return result;
 }
 

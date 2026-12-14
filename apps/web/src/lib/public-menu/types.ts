@@ -37,6 +37,12 @@ export type PublicMenuDish = {
   translations: Translations;
   /** Códigos del catálogo de alérgenos (sin duplicados). */
   allergens: string[];
+  /**
+   * Agotado (`is_available: false` de la API): las plantillas lo pintan con «Agotado» y la foto
+   * apagada (spec rediseno-v4). `normalizePublicMenu` lo rellena siempre; es opcional para los
+   * datos de ejemplo (`lib/design/sample-menu.ts`), donde ausente = disponible.
+   */
+  soldOut?: boolean;
 };
 
 export type PublicMenuCategory = {
@@ -51,8 +57,22 @@ export type PublicMenu = {
   categories: PublicMenuCategory[];
 };
 
+/**
+ * Datos mínimos de un negocio con la carta oculta (`status: "unpublished"`, plan §6.5): lo justo
+ * para la pantalla «Carta no disponible». `id` sirve para etiquetar la caché con `menu:<id>`.
+ */
+export type PublicMenuUnpublishedBusiness = {
+  id: string;
+  name: string;
+  logoPath: string | null;
+  /** Tal cual llega de la API (se normaliza al derivar los colores). */
+  primaryColor: string;
+  defaultLanguage: AppLanguage;
+};
+
 export type PublicMenuResult =
   | { status: "ok"; menu: PublicMenu }
+  | { status: "unpublished"; business: PublicMenuUnpublishedBusiness }
   | { status: "redirect"; redirectSlug: string }
   | { status: "not_found" };
 

@@ -9,13 +9,8 @@ import { loadAllergensByDish, toCategory, toDish } from "./menu";
  */
 export function createPublicMenuRepository(db: Db): PublicMenuRepository {
   return {
-    async findPublishedBusinessBySlug(slug) {
-      const row = await db
-        .selectFrom("businesses")
-        .selectAll()
-        .where("slug", "=", slug)
-        .where("is_published", "=", 1)
-        .executeTakeFirst();
+    async findBusinessBySlug(slug) {
+      const row = await db.selectFrom("businesses").selectAll().where("slug", "=", slug).executeTakeFirst();
       return row ? toBusiness(row) : null;
     },
     async findPublishedRedirectSlug(oldSlug) {
@@ -46,7 +41,6 @@ export function createPublicMenuRepository(db: Db): PublicMenuRepository {
         )
         .selectAll("d")
         .where("d.business_id", "=", businessId)
-        .where("d.is_available", "=", 1)
         .where("c.is_visible", "=", 1)
         .orderBy("d.position")
         .orderBy("d.created_at")

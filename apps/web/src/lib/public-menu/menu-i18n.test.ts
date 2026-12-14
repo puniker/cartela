@@ -3,18 +3,32 @@ import { describe, expect, it } from "vitest";
 
 import { MENU_TEXTS, getMenuLanguageName, getMenuTexts, type MenuTexts } from "./menu-i18n";
 
-type StringKey = { [K in keyof MenuTexts]: MenuTexts[K] extends string ? K : never }[keyof MenuTexts];
-
-const KEYS: StringKey[] = [
+const KEYS: (keyof MenuTexts)[] = [
   "language",
   "categories",
   "allergens",
   "marketPrice",
   "allergyNotice",
   "untranslatedNote",
+  "emptyMenuTitle",
   "emptyMenu",
-  "poweredBy",
-  "themeToggle",
+  "unpublishedTitle",
+  "unpublished",
+  "madeWith",
+  "back",
+  "close",
+  "next",
+  "previous",
+  "position",
+  "dishCountOne",
+  "dishCountOther",
+  "drinkCountOne",
+  "drinkCountOther",
+  "soldOut",
+  "untranslatedItem",
+  "languageSheetTitle",
+  "languageSheetNote",
+  "contains",
 ];
 
 describe("textos fijos de la carta", () => {
@@ -24,12 +38,17 @@ describe("textos fijos de la carta", () => {
 
   it.each(APP_LANGUAGES)("%s tiene todas las claves con texto no vacío y ninguna de más", (lang) => {
     const texts = getMenuTexts(lang);
-    expect(Object.keys(texts).sort()).toEqual([...KEYS, "themeNames"].sort());
+    expect(Object.keys(texts).sort()).toEqual([...KEYS].sort());
     for (const key of KEYS) {
       expect(texts[key].trim(), `${lang}.${key}`).not.toBe("");
     }
-    expect(Object.keys(texts.themeNames).sort()).toEqual(["dark", "light", "system"]);
-    for (const name of Object.values(texts.themeNames)) expect(name.trim(), `${lang}.themeNames`).not.toBe("");
+  });
+
+  it("ya no hay textos de tema (la carta no tiene claro ni oscuro)", () => {
+    for (const lang of APP_LANGUAGES) {
+      expect(getMenuTexts(lang)).not.toHaveProperty("themeToggle");
+      expect(getMenuTexts(lang)).not.toHaveProperty("themeNames");
+    }
   });
 
   it("coincide con la tabla de diseño en valores clave", () => {
@@ -38,7 +57,41 @@ describe("textos fijos de la carta", () => {
     expect(getMenuTexts("de").marketPrice).toBe("Tagespreis");
     expect(getMenuTexts("eu").allergens).toBe("Alergenoak");
     expect(getMenuTexts("ca").allergens).toBe("Al·lèrgens");
-    expect(getMenuTexts("gl").poweredBy).toBe("Carta dixital con Cartela");
+    // Estado «Carta no disponible» (Lc0Uc).
+    expect(getMenuTexts("es").unpublishedTitle.replace("{name}", "Bar Txoko")).toBe(
+      "La carta de Bar Txoko no está disponible ahora",
+    );
+    expect(getMenuTexts("es").unpublished).toBe(
+      "El local la ha ocultado un momento. Pregunta al personal por la carta del día.",
+    );
+  });
+
+  it("pie «hecha con Cartela» (spec rediseno-v4 D9): textos del diseño y marca en cada idioma", () => {
+    expect(APP_LANGUAGES.map((lang) => getMenuTexts(lang).madeWith.replace("{brand}", "Cartela"))).toEqual([
+      "Carta digital hecha con Cartela",
+      "Cartelarekin egindako karta digitala",
+      "Carta digital feta amb Cartela",
+      "Carta dixital feita con Cartela",
+      "Digital menu made with Cartela",
+      "Carte numérique créée avec Cartela",
+      "Digitale Speisekarte erstellt mit Cartela",
+      "Menù digitale creato con Cartela",
+    ]);
+    // En euskera el enlace va al principio.
+    expect(getMenuTexts("eu").madeWith.startsWith("{brand}")).toBe(true);
+  });
+
+  it("los textos con huecos los llevan en todos los idiomas", () => {
+    for (const lang of APP_LANGUAGES) {
+      const t = getMenuTexts(lang);
+      expect(t.position, lang).toMatch(/\{current\}.*\{total\}/);
+      expect(t.dishCountOther, lang).toContain("{n}");
+      expect(t.drinkCountOther, lang).toContain("{n}");
+      expect(t.emptyMenuTitle, lang).toContain("{name}");
+      expect(t.unpublishedTitle, lang).toContain("{name}");
+      expect(t.languageSheetNote, lang).toContain("{name}");
+      expect(t.madeWith.match(/\{brand\}/g), lang).toHaveLength(1);
+    }
   });
 
   it("los textos son distintos del castellano salvo coincidencias reales", () => {
@@ -47,13 +100,11 @@ describe("textos fijos de la carta", () => {
     expect(new Set(notices).size).toBe(APP_LANGUAGES.length);
   });
 
-  it("ningún texto menciona tickets, facturas ni pagos", () => {
-    const all = APP_LANGUAGES.flatMap((lang) => {
-        const { themeNames, ...texts } = getMenuTexts(lang);
-        return [...Object.values(texts), ...Object.values(themeNames)];
-      })
-      .join(" ").toLowerCase();
-    expect(all).not.toMatch(/ticket|factura|invoice|pagar|payment|iva\b/);
+  it("ningún texto menciona tickets, facturas, pagos ni pedidos", () => {
+    const all = APP_LANGUAGES.flatMap((lang) => Object.values(getMenuTexts(lang)))
+      .join(" ")
+      .toLowerCase();
+    expect(all).not.toMatch(/ticket|factura|invoice|pagar|payment|iva\b|carrito|pedido|añadir/);
   });
 });
 

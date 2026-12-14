@@ -1,70 +1,70 @@
-import { ChevronDownIcon } from "lucide-react";
+import { MinusIcon, PlusIcon } from "lucide-react";
+
+import { cn } from "@/lib/utils";
 
 import { PRODUCT_NAME } from "./brand";
+import { Container, SECTION_PADDING, SectionHeader } from "./section";
 
 type Faq = {
   question: string;
   answer: string;
 };
 
-/** Textos de design/landing.md §4. */
+/** Preguntas del diseño 03 («Preguntas»). Solo la primera trae respuesta en el diseño. */
 const FAQS: readonly Faq[] = [
   {
-    question: "¿Tengo que cambiar de TPV o de forma de facturar?",
-    answer: `No. ${PRODUCT_NAME} solo muestra tu carta. Sigues cobrando y facturando con tu caja de siempre, como hasta ahora.`,
-  },
-  {
     question: "¿Mis clientes tienen que instalar algo?",
-    answer: "No. Escanean el QR con la cámara del móvil y la carta se abre en el navegador, en su idioma.",
+    answer: "No. Escanean el QR con la cámara y la carta se abre en el navegador, en el idioma de su móvil.",
   },
   {
-    question: "¿Quién traduce la carta?",
+    question: "¿Quién traduce los platos?",
     answer:
-      "Tú escribes los textos en castellano y añades las traducciones de cada plato desde el panel. Los nombres de los alérgenos ya vienen traducidos a los ocho idiomas.",
+      "Tú, desde el panel: escribes cada plato en castellano y añades sus traducciones en los idiomas que quieras. Los 14 alérgenos ya vienen traducidos y revisados a los 8 idiomas.",
   },
   {
-    question: "¿Cuánto cuesta?",
-    answer: "Crear tu carta, traducirla, marcar alérgenos y descargar el QR es gratis.",
+    question: "Si cambio un precio, ¿tengo que reimprimir el QR?",
+    answer: "No. El QR lleva siempre a tu carta y lo que cambies se ve al momento.",
   },
   {
-    question: "¿Y si cambio algo de la carta, tengo que imprimir otro QR?",
-    answer: "No. El QR siempre lleva a tu carta, y lo que cambies se ve al momento.",
+    question: "¿Puedo usarlo desde el móvil durante el servicio?",
+    answer:
+      "Sí. El panel está pensado para el móvil: marcas un plato como agotado en un toque desde la barra y vuelves a ponerlo cuando quieras.",
+  },
+  {
+    question: "¿Funciona con mi TPV?",
+    answer: `Sí, con cualquiera, porque no se conecta a él. ${PRODUCT_NAME} solo es la carta: la caja y la comanda siguen en tu TPV, como siempre.`,
   },
 ];
 
 /**
- * Preguntas frecuentes con <details>/<summary> (acordeón nativo, sin JS) con el aspecto del
- * Accordion de shadcn.
+ * Preguntas frecuentes con <details>/<summary> (acordeón nativo, sin JS): fila de 18/700 con «+»
+ * (cerrada) o «−» (abierta). La primera empieza abierta, como en el diseño.
  */
 export function Faq() {
   return (
-    <section
-      id="preguntas"
-      aria-labelledby="faq-title"
-      className="scroll-mt-16 px-4 py-16 md:px-6 md:py-24"
-    >
-      <div className="mx-auto max-w-3xl">
-        <div className="text-center">
-          <p className="text-sm font-medium text-muted-foreground">Preguntas</p>
-          <h2 id="faq-title" className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
-            Preguntas frecuentes
-          </h2>
-        </div>
-        <div className="mt-12">
-          {FAQS.map((faq) => (
-            <details key={faq.question} className="group border-b last:border-b-0">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 text-left text-sm font-medium transition-all hover:underline md:text-base [&::-webkit-details-marker]:hidden">
-                {faq.question}
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
-                />
+    <section id="preguntas" aria-labelledby="preguntas-title" className="bg-card">
+      <Container className={cn("flex flex-col items-center gap-6 md:gap-8", SECTION_PADDING)}>
+        <SectionHeader
+          titleId="preguntas-title"
+          eyebrow="Preguntas"
+          title="Lo que nos preguntan en la barra"
+          align="center"
+        />
+        <div className="flex w-full max-w-[860px] flex-col gap-3">
+          {FAQS.map((faq, index) => (
+            <details key={faq.question} open={index === 0} className="group rounded-[18px] bg-background">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[18px] px-5 py-4 text-left text-base font-bold md:px-6 md:py-5 md:text-lg [&::-webkit-details-marker]:hidden">
+                <span className="flex-1">{faq.question}</span>
+                <PlusIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground group-open:hidden" />
+                <MinusIcon aria-hidden="true" className="hidden size-5 shrink-0 text-muted-foreground group-open:block" />
               </summary>
-              <p className="pb-4 text-sm leading-6 text-muted-foreground">{faq.answer}</p>
+              <p className="-mt-1.5 px-5 pb-5 text-base leading-[25px] text-muted-foreground md:-mt-2.5 md:px-6">
+                {faq.answer}
+              </p>
             </details>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

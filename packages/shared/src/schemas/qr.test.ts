@@ -118,6 +118,35 @@ describe("qrDesignSchema", () => {
       }
     });
 
+    const withControl = [
+      "Hola\u0001\u000Bcarta",
+      "a\u0000b",
+      "a\tb",
+      "a\nb",
+      "a\u001Fb",
+      "a\u007Fb",
+      "a\u0080b",
+      "a\u009Fb",
+    ];
+    it.each(withControl)(
+      "caracteres de control en medio (%j) → invalid_qr_title",
+      (title_text) => {
+        expect(apiError(qrDesignSchema, { ...VALID_CUSTOM, title_text })).toEqual({
+          code: "invalid_qr_title",
+          field_errors: { title_text: "invalid_qr_title" },
+        });
+      },
+    );
+
+    it("acepta caracteres fuera del rango de control (tildes, ñ, €, U+00A0 en medio)", () => {
+      const title_text = "Ñam\u00A0€ café";
+      expect(qrDesignSchema.parse({ ...VALID_CUSTOM, title_text }).title_text).toBe(title_text);
+    });
+
+    it("el trim quita tabuladores y saltos de los extremos (válido)", () => {
+      expect(qrDesignSchema.parse({ ...VALID_CUSTOM, title_text: "\t\nCarta\r\n" }).title_text).toBe("Carta");
+    });
+
     it.each([5, null])("title_text no string (%j) → invalid_qr_title", (value) => {
       expect(apiError(qrDesignSchema, { ...VALID_CUSTOM, title_text: value })).toEqual({
         code: "invalid_qr_title",

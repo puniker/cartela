@@ -19,6 +19,8 @@ export type RateLimits = {
   authEmail: RateLimitRule;
   /** Subidas de ficheros con ticket. */
   upload: RateLimitRule;
+  /** Visitas de la carta pública (`POST /v1/public/menus/:slug/visits`). */
+  visit: RateLimitRule;
 };
 
 const MINUTE_MS = 60 * 1000;
@@ -28,6 +30,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   auth: { max: 10, timeWindow: MINUTE_MS },
   authEmail: { max: 5, timeWindow: MINUTE_MS },
   upload: { max: 30, timeWindow: MINUTE_MS },
+  visit: { max: 30, timeWindow: MINUTE_MS },
 };
 
 /**

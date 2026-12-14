@@ -1,4 +1,4 @@
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, TriangleAlertIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -33,16 +33,23 @@ export function FieldShell({ id, label, hint, error, optional, className, childr
       </Label>
       {children}
       {hint ? (
-        <p id={`${id}-ayuda`} className="text-sm text-muted-foreground">
+        <p id={`${id}-ayuda`} className="text-[13px] text-muted-foreground">
           {hint}
         </p>
       ) : null}
-      {error ? (
-        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FieldErrorText id={`${id}-error`} error={error} />
     </div>
+  );
+}
+
+/** Error de un campo («Campo error» de «02 · Sistema»): icono de aviso + texto en `destructive`. */
+function FieldErrorText({ id, error }: { id: string; error?: string | null }) {
+  if (!error) return null;
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-[13px] font-semibold text-destructive">
+      <TriangleAlertIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span>{error}</span>
+    </p>
   );
 }
 
@@ -180,7 +187,7 @@ export function CheckboxField({ name, id = `campo-${name}`, label, error, classN
         htmlFor={id}
         className="min-h-11 cursor-pointer gap-3 py-1 leading-snug font-normal md:min-h-9"
       >
-        <span className="relative inline-flex size-4 shrink-0">
+        <span className="relative inline-flex size-6 shrink-0">
           <input
             id={id}
             name={name}
@@ -188,26 +195,22 @@ export function CheckboxField({ name, id = `campo-${name}`, label, error, classN
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             className={cn(
-              "peer size-4 shrink-0 cursor-pointer appearance-none rounded-[4px] border border-input bg-transparent shadow-xs transition-shadow outline-none",
-              "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
-              "checked:border-primary checked:bg-primary dark:bg-input/30 dark:checked:bg-primary",
+              "peer size-6 shrink-0 cursor-pointer appearance-none rounded-sm border-2 border-input bg-card transition-[background-color,border-color,box-shadow] outline-none",
+              "focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2",
+              "checked:border-primary checked:bg-primary",
               "disabled:cursor-not-allowed disabled:opacity-50",
-              "aria-invalid:border-destructive aria-invalid:ring-destructive",
+              "aria-invalid:border-destructive",
             )}
             {...props}
           />
           <CheckIcon
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-auto size-3.5 text-primary-foreground opacity-0 peer-checked:opacity-100"
+            className="pointer-events-none absolute inset-0 m-auto size-4 text-primary-foreground opacity-0 peer-checked:opacity-100"
           />
         </span>
         <span>{label}</span>
       </Label>
-      {error ? (
-        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FieldErrorText id={`${id}-error`} error={error} />
     </div>
   );
 }

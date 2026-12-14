@@ -19,6 +19,7 @@ import { registerMenuRoutes } from "./routes/menu";
 import { registerPublicRoutes } from "./routes/public";
 import { registerQrRoutes } from "./routes/qr";
 import { registerUploadRoutes } from "./routes/uploads";
+import { registerVisitRoutes } from "./routes/visits";
 import "./types";
 
 /** Límite del cuerpo JSON (las subidas tienen el suyo propio). */
@@ -74,6 +75,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   registerBusinessRoutes(app, options.useCases);
   registerMenuRoutes(app, options.useCases);
   registerQrRoutes(app, options.useCases);
+  registerVisitRoutes(app, options.useCases, rateLimits);
   await registerUploadRoutes(app, options.useCases, { corsOrigins: options.config.corsOrigins, limits: rateLimits });
 
   return app;

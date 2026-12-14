@@ -10,7 +10,10 @@ function isProtectedPath(pathname: string): boolean {
     pathname === "/panel" ||
     pathname.startsWith("/panel/") ||
     pathname === "/onboarding" ||
-    pathname.startsWith("/onboarding/")
+    pathname.startsWith("/onboarding/") ||
+    // Vista previa de Diseño (iframe del panel).
+    pathname === "/vista-previa" ||
+    pathname.startsWith("/vista-previa/")
   );
 }
 

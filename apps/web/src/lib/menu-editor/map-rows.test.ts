@@ -17,6 +17,7 @@ describe("mapMenuRows", () => {
           price: "3.00",
           image_path: null,
           is_available: false,
+          sold_out_at: "2026-12-11T13:10:00.000Z",
           translations: { es: { name: "Tortilla" } },
           allergen_codes: ["milk", "eggs"],
         },
@@ -37,7 +38,13 @@ describe("mapMenuRows", () => {
     expect(menu[0]?.translations).toEqual({ es: { name: "Pintxos" } });
     expect(menu[0]?.dishes.map((d) => d.id)).toEqual(["d1", "d2"]);
     expect(menu[0]?.dishes[0]).toMatchObject({ price: 2.5, imagePath: "dish-images/b/d1/foto.jpg", allergens: ["fish"] });
-    expect(menu[0]?.dishes[1]).toMatchObject({ price: 3, isAvailable: false, allergens: ["eggs", "milk"] });
+    expect(menu[0]?.dishes[0]?.soldOutAt).toBeNull();
+    expect(menu[0]?.dishes[1]).toMatchObject({
+      price: 3,
+      isAvailable: false,
+      soldOutAt: "2026-12-11T13:10:00.000Z",
+      allergens: ["eggs", "milk"],
+    });
     expect(menu[1]).toMatchObject({ isVisible: false, dishes: [] });
   });
 });
@@ -52,9 +59,9 @@ describe("mapAllergenOptions", () => {
         { code: "fish", position: 4, texts: null },
       ]),
     ).toEqual([
-      { code: "gluten", label: "Gluten" },
-      { code: "fish", label: "fish" },
-      { code: "milk", label: "Leche" },
+      { code: "gluten", label: "Gluten", texts: { es: "Gluten" } },
+      { code: "fish", label: "fish", texts: {} },
+      { code: "milk", label: "Leche", texts: { es: "Leche", en: "Milk" } },
     ]);
   });
 });

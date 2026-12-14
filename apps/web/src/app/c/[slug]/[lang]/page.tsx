@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 
 import { PublicMenu } from "@/components/public-menu/public-menu";
+import { DocumentLang } from "@/components/public-menu/shared/document-lang";
 import { deriveMenuColors } from "@/lib/menu-colors";
 import { getAllergenCatalog, getPublicMenu } from "@/lib/public-menu/data";
 import {
@@ -11,7 +12,10 @@ import {
   menuPath,
   normalizeRouteSlug,
 } from "@/lib/public-menu/routing";
+import { getMenuTemplateGround } from "@/lib/public-menu/template";
 import type { PublicMenu as PublicMenuData } from "@/lib/public-menu/types";
+
+import { MenuVisitBeacon } from "./_components/menu-visit-beacon";
 
 /*
  * Carta pública `/c/[slug]/[lang]` (el proxy reescribe `/c/[slug]` aquí).
@@ -39,7 +43,7 @@ type Params = PageProps<"/c/[slug]/[lang]">["params"];
 type ResolvedMenu = { menu: PublicMenuData; lang: AppLanguage };
 
 /**
- * Resuelve slug e idioma. Termina la petición con 404, 308 (slug antiguo o no canónico)
+ * Resuelve slug e idioma. Termina la petición con 404 (también la carta oculta), 308 (slug antiguo o no canónico)
  * o 307 (idioma desactivado → idioma por defecto). La comparten página, metadata y viewport;
  * `getPublicMenu` está cacheado, así que solo hay una llamada a la API.
  */
@@ -49,7 +53,9 @@ async function resolveMenu(params: Params): Promise<ResolvedMenu> {
   if (!slug) notFound();
 
   const result = await getPublicMenu(slug);
-  if (result.status === "not_found") notFound();
+  // Carta oculta: también 404 (no indexable); `layout.tsx` le da al `not-found` la pantalla
+  // «Carta no disponible» con los datos del local.
+  if (result.status === "not_found" || result.status === "unpublished") notFound();
   // Slug antiguo (QR impreso antes de un cambio de slug): 308 conservando el idioma pedido.
   if (result.status === "redirect") permanentRedirect(menuPath(result.redirectSlug, requestedLang));
 
@@ -82,15 +88,14 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]/[lang]">
 
 export async function generateViewport({ params }: PageProps<"/c/[slug]/[lang]">): Promise<Viewport> {
   const { business } = (await resolveMenu(params)).menu;
-  // Barra del navegador con el color principal del local en cada tema (design §2.3), también
-  // con fondo personalizado (spec diseno-carta §3: el principal se queda en `themeColor`).
-  const colors = deriveMenuColors(business.primaryColor);
-  return {
-    themeColor: [
-      { media: "(prefers-color-scheme: light)", color: colors.primary },
-      { media: "(prefers-color-scheme: dark)", color: colors.dark.primary },
-    ],
-  };
+  // Barra del navegador con el color principal del local, derivado con la paleta fija de la
+  // plantilla y los colores del negocio (un solo valor: la carta no tiene claro ni oscuro).
+  const colors = deriveMenuColors(business.primaryColor, {
+    ground: getMenuTemplateGround(business.templateId),
+    accent: business.accentColor,
+    background: business.backgroundColor,
+  });
+  return { themeColor: colors.primary };
 }
 
 export default async function PublicMenuPage({ params }: PageProps<"/c/[slug]/[lang]">) {
@@ -99,5 +104,13 @@ export default async function PublicMenuPage({ params }: PageProps<"/c/[slug]/[l
   const { slug } = await params;
   const catalog = normalizeRouteSlug(slug) ? getAllergenCatalog() : Promise.resolve([]);
   const [{ menu, lang }, allergenCatalog] = await Promise.all([resolveMenu(params), catalog]);
-  return <PublicMenu menu={menu} lang={lang} allergenCatalog={allergenCatalog} />;
+  return (
+    <>
+      {/* <html lang> = idioma de la carta antes del primer pintado (lib/public-menu/document-lang.ts). */}
+      <DocumentLang lang={lang} />
+      <PublicMenu menu={menu} lang={lang} allergenCatalog={allergenCatalog} />
+      {/* Contador de aperturas (specs/visitas): solo aquí, no en la vista previa del panel. */}
+      <MenuVisitBeacon slug={menu.business.slug} />
+    </>
+  );
 }

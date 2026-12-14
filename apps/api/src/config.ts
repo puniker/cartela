@@ -1,3 +1,4 @@
+import { WEB_WEBHOOK_PATHS } from "@cartela/shared";
 import { z } from "zod";
 
 /**
@@ -53,6 +54,8 @@ const envSchema = z
     STORAGE_DIR: z.string().trim().min(1),
     API_PUBLIC_URL: httpUrl,
     WEB_BASE_URL: httpUrl,
+    WEB_REVALIDATE_URL: z.preprocess(emptyToUndefined, httpUrl.optional()),
+    DAILY_RESET_JOB_ENABLED: z.preprocess(emptyToUndefined, z.enum(["true", "false"]).default("true")),
     CORS_ORIGINS: optionalString,
     API_INTERNAL_SECRET: z.string().min(32, "API_INTERNAL_SECRET debe tener al menos 32 caracteres"),
     TRUST_PROXY: trustProxySchema,
@@ -105,6 +108,10 @@ export type AppConfig = {
   storageDir: string;
   apiPublicUrl: string;
   webBaseUrl: string;
+  /** Webhook de la web para revalidar la carta pública (`${webBaseUrl}/api/revalidate` por defecto). */
+  webRevalidateUrl: string;
+  /** Tarea programada del reinicio diario de agotados (desactivable, p. ej. con varias instancias). */
+  dailyResetJobEnabled: boolean;
   /** Orígenes permitidos en `PUT /v1/uploads/:ticket` (por defecto el de `WEB_BASE_URL`). */
   corsOrigins: string[];
   internalSecret: string;
@@ -139,6 +146,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     storageDir: e.STORAGE_DIR,
     apiPublicUrl: e.API_PUBLIC_URL,
     webBaseUrl: e.WEB_BASE_URL,
+    webRevalidateUrl: e.WEB_REVALIDATE_URL ?? `${e.WEB_BASE_URL}${WEB_WEBHOOK_PATHS.menuRevalidation}`,
+    dailyResetJobEnabled: e.DAILY_RESET_JOB_ENABLED === "true",
     corsOrigins,
     internalSecret: e.API_INTERNAL_SECRET,
     trustProxy: e.TRUST_PROXY,

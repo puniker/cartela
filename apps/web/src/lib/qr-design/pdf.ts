@@ -32,7 +32,7 @@ import { PRODUCT_NAME } from "@/components/marketing/brand";
 
 import { QR_PDF_WIDTH_MM } from "./download";
 import { getQrGeometry, type QrGeometry } from "./geometry";
-import { QR_ICON_PATHS, QR_ICON_STROKE, QR_ICON_VIEWBOX } from "./icons";
+import { QR_ICON_PATHS, QR_ICON_STROKE, QR_ICON_VIEWBOX, qrIconPaint } from "./icons";
 import type { LogoImage } from "./logo";
 import { normalizeSvgPath, PathBuilder } from "./path";
 import { getQrPosterTemplate, layoutPoster, POSTER_INK, printableQrGeometry, QR_POSTER_TAGLINE, type PosterElement, type QrPosterId } from "./posters";
@@ -148,15 +148,19 @@ function drawQr(ctx: Ctx, geometry: QrGeometry, box: { x: number; y: number; wid
     );
     if (icon.kind === "preset") {
       const scale = icon.size / QR_ICON_VIEWBOX;
-      ctx.page.pushOperators(
-        pushGraphicsState(),
-        concatTransformationMatrix(scale, 0, 0, scale, icon.x, icon.y),
-        setStrokingRgbColor(fg.red, fg.green, fg.blue),
-        setLineWidth(QR_ICON_STROKE.width),
-        setLineCap(LineCapStyle.Round),
-        setLineJoin(LineJoinStyle.Round),
-      );
-      for (const d of QR_ICON_PATHS[icon.preset]) ctx.page.pushOperators(...pathOperators(d), stroke());
+      ctx.page.pushOperators(pushGraphicsState(), concatTransformationMatrix(scale, 0, 0, scale, icon.x, icon.y));
+      if (qrIconPaint(icon.preset) === "fill") {
+        ctx.page.pushOperators(setFillingRgbColor(fg.red, fg.green, fg.blue));
+        for (const d of QR_ICON_PATHS[icon.preset]) ctx.page.pushOperators(...pathOperators(d), fill());
+      } else {
+        ctx.page.pushOperators(
+          setStrokingRgbColor(fg.red, fg.green, fg.blue),
+          setLineWidth(QR_ICON_STROKE.width),
+          setLineCap(LineCapStyle.Round),
+          setLineJoin(LineJoinStyle.Round),
+        );
+        for (const d of QR_ICON_PATHS[icon.preset]) ctx.page.pushOperators(...pathOperators(d), stroke());
+      }
       ctx.page.pushOperators(popGraphicsState());
     }
   }

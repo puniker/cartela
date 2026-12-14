@@ -2,6 +2,7 @@
 
 import { isUuid } from "@cartela/shared/common";
 import type { QrDesignResponse } from "@cartela/shared/schemas";
+import { revalidatePath } from "next/cache";
 
 import type { ActionResult } from "@/lib/actions";
 import { isApiError } from "@/lib/api/server";
@@ -15,8 +16,9 @@ import { parseQrDesignPayload } from "@/lib/qr-design/editor-state";
  * personal (`qr:write`; la API lo vuelve a comprobar). El `FormData` lleva `business_id` y
  * `design` (JSON del diseño en edición), que se reenvía con exactamente las 11 claves.
  *
- * No revalida la carta pública: el QR no forma parte de ella. Devuelve el diseño normalizado
- * por la API (colores en mayúsculas, título recortado) para que el editor pase a «guardado».
+ * No revalida la carta pública (`revalidateMenu`): el QR no forma parte de ella. Sí revalida
+ * `/panel`, cuyo inicio pinta el QR guardado. Devuelve el diseño normalizado por la API
+ * (colores en mayúsculas, título recortado) para que el editor pase a «guardado».
  * `fieldErrors` usa las claves del diseño (`foreground`, `background`, `title_text`…).
  */
 export async function saveQrDesignAction(
@@ -35,6 +37,11 @@ export async function saveQrDesignAction(
 
   try {
     const response = await putQrDesign(businessId, design);
+    // El inicio del panel pinta el QR con el diseño guardado. No hay `'use cache'` en el panel:
+    // lo que se queda viejo es la caché del router del cliente, y `revalidatePath` desde una
+    // server action hace que esa página se vuelva a pedir al volver a ella. `/panel/qr` no lo
+    // necesita: el editor ya pasa a «guardado» con la respuesta y al recargar se pide de nuevo.
+    revalidatePath("/panel");
     return { ok: true, data: response };
   } catch (error) {
     if (!isApiError(error)) return { ok: false, error: mapApiError(error) };

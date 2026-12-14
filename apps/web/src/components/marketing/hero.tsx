@@ -1,60 +1,70 @@
-import { ArrowRightIcon, CheckIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, LanguagesIcon, SmartphoneIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { MenuPreview } from "./menu-preview";
+import { HeroVisual } from "./hero-visual";
+import { SAMPLE_MENU_HREF, SIGNUP_HREF } from "./links";
+import { Container } from "./section";
 
-const REASSURANCES = ["Gratis", "Sin tarjeta", "Tus clientes no instalan nada"];
+const GUARANTEES = ["Gratis", "Sin instalar nada", "Lista en 10 minutos"] as const;
 
 /**
- * Hero de la landing (design/landing.md §1).
- * "Ya tengo cuenta" vive en la cabecera (un único enlace con ese nombre en la página); aquí el
- * CTA secundario lleva a "Cómo funciona".
+ * Hero de la landing («Hero» del diseño 03): texto a la izquierda y, desde 1024 px, la foto de la
+ * terraza con el móvil de la carta Mantel a la derecha. En móvil el visual va debajo.
  */
 export function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="px-4 py-16 md:px-6 md:py-24 lg:py-32">
-      <div className="mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1fr_auto] lg:gap-12">
-        <div className="flex flex-col items-start">
-          <Badge variant="outline" className="rounded-full px-3 py-1 text-sm font-medium">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-            Para bares y restaurantes
+    <section aria-labelledby="hero-title" className="overflow-x-clip">
+      <Container className="flex flex-col gap-8 pt-4 pb-0 md:gap-12 md:pt-10 md:pb-16 lg:flex-row lg:items-center lg:gap-14 lg:pt-14 lg:pb-20">
+        <div className="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
+          <Badge variant="highlight" className="gap-1.5">
+            <LanguagesIcon aria-hidden="true" />8 idiomas · 14 alérgenos · sin apps
           </Badge>
+          {/* Desde 1024 px, corte de línea normal (no `text-pretty`), como Pencil: «… y en su / idioma.».
+              1400 px en rem (87.5rem): con px, Tailwind ordena la variante antes de `xl` y no se aplica. */}
           <h1
             id="hero-title"
-            className="mt-6 max-w-2xl text-4xl font-semibold tracking-tight text-balance md:text-6xl"
+            className="font-display text-[38px] leading-[40px] font-bold tracking-[-1.2px] text-pretty md:text-[52px] md:leading-[54px] md:tracking-[-1.6px] lg:text-wrap xl:text-[56px] xl:leading-[58px] min-[87.5rem]:text-[64px] min-[87.5rem]:leading-[65px] min-[87.5rem]:tracking-[-2px]"
           >
-            Tu carta, en el idioma de cada cliente.
+            Tu carta, en el móvil de cada cliente y en su idioma.
           </h1>
-          <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-            Crea la carta digital de tu local en unos minutos. Tus clientes escanean el QR y la
-            leen en su idioma, con los alérgenos bien claros. Y tú la cambias desde el móvil
-            cuando quieras.
+          <p className="max-w-[560px] text-[17px] leading-[26px] text-pretty text-muted-foreground md:text-xl md:leading-[30px]">
+            Escanean el QR de la mesa y la leen en inglés, francés o euskera. Cuando se acaba algo, lo
+            quitas desde la barra en un toque.
           </p>
-          <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <Button asChild size="lg">
-              <Link href="/registro">
-                Crear mi carta gratis
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <Button asChild size="lg" className="text-base has-[>svg]:px-[26px]">
+              <Link href={SIGNUP_HREF}>
                 <ArrowRightIcon aria-hidden="true" />
+                Crear mi carta gratis
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/#como-funciona">Ver cómo funciona</Link>
+            <Button asChild size="lg" variant="secondary" className="h-[52px] text-base sm:h-14">
+              <Link href={SAMPLE_MENU_HREF}>
+                <SmartphoneIcon aria-hidden="true" />
+                Ver una carta de ejemplo
+              </Link>
             </Button>
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-            {REASSURANCES.map((item) => (
+          <ul className="flex flex-wrap justify-center gap-x-1.5 gap-y-1 text-sm font-semibold text-muted-foreground sm:justify-start sm:gap-x-5 md:text-[15px]">
+            {GUARANTEES.map((item, index) => (
               <li key={item} className="inline-flex items-center gap-1.5">
-                <CheckIcon aria-hidden="true" className="size-4 text-success" />
+                {/* Móvil: una sola línea separada por puntos; desde 640 px, con marca de verificación. */}
+                {index > 0 ? (
+                  <span aria-hidden="true" className="sm:hidden">
+                    ·
+                  </span>
+                ) : null}
+                <CheckIcon aria-hidden="true" className="size-[18px] text-success max-sm:hidden" />
                 {item}
               </li>
             ))}
           </ul>
         </div>
-        <MenuPreview />
-      </div>
+        <HeroVisual />
+      </Container>
     </section>
   );
 }

@@ -42,3 +42,20 @@ export function revalidateMenu(businessId: string, options: { slugs?: readonly s
     for (const tag of tags) revalidateTag(tag, { expire: 0 });
   });
 }
+
+/**
+ * Invalida la carta pública de varios negocios desde un Route Handler (webhook de la API,
+ * `POST /api/revalidate`: reinicio diario de agotados), donde no existe `updateTag`. Misma
+ * estrategia que `revalidateMenu`: `revalidateTag(..., { expire: 0 })` al momento (la siguiente
+ * visita ya no recibe la carta vieja) y otra vez pasados `SETTLE_MS` desde `after()`, para
+ * descartar un render que leyera la carta antes del cambio y se guardara después.
+ */
+export function revalidateMenusFromRouteHandler(businessIds: readonly string[]): void {
+  const tags = [...new Set(businessIds)].map(menuTag);
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+
+  after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  });
+}

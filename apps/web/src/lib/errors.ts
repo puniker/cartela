@@ -26,7 +26,7 @@ export const ERROR_MESSAGES = {
   slug_invalid:
     "La dirección solo puede tener letras minúsculas sin tildes, números y guiones (de 3 a 60 caracteres).",
   slug_reserved: "Esa dirección está reservada. Elige otra.",
-  premium_template: "Esa plantilla es del plan de pago. Elige una de las plantillas gratuitas.",
+  premium_template: "Esa plantilla todavía no está disponible. Elige una de las demás.",
   template_not_found: "Esa plantilla no existe. Elige una de las disponibles.",
   invalid_languages: "El castellano debe estar activo y el idioma por defecto debe ser uno de los activos.",
   invalid_color: "El color debe tener el formato #RRGGBB.",

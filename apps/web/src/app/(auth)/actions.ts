@@ -178,6 +178,8 @@ export async function recoverPasswordAction(_prev: FormState, formData: FormData
   return {
     ok: true,
     message: `Si existe una cuenta con ${email}, recibirás un email con un enlace para crear una contraseña nueva.`,
+    // El formulario sigue a la vista bajo el aviso («Recuperar contraseña»): repinta el email.
+    values: { email },
   };
 }
 

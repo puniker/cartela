@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getMenuPublicUrl, shortMenuUrl } from "./qr";
+import { getMenuPublicUrl, getMenuQrUrl, shortMenuUrl } from "./qr";
 import { QR_PNG_SIZE } from "./qr-design/download";
-import { QR_OPTIONS } from "./qr-design/matrix";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -32,6 +31,18 @@ describe("getMenuPublicUrl", () => {
   });
 });
 
+describe("getMenuQrUrl", () => {
+  it("es la URL pública con #qr (lo lee el contador de visitas)", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://carta.example.test/");
+    expect(getMenuQrUrl("bar-pepe")).toBe("https://carta.example.test/c/bar-pepe#qr");
+  });
+
+  it("codifica el slug igual que la URL pública", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://carta.example.test");
+    expect(getMenuQrUrl("bar pepe")).toBe(`${getMenuPublicUrl("bar pepe")}#qr`);
+  });
+});
+
 describe("shortMenuUrl", () => {
   it("quita el protocolo y la barra final", () => {
     expect(shortMenuUrl("https://cartela.app/c/bar-pepe/")).toBe("cartela.app/c/bar-pepe");
@@ -41,16 +52,5 @@ describe("shortMenuUrl", () => {
 describe("QR_PNG_SIZE", () => {
   it("la descarga PNG mide al menos 2048 px", () => {
     expect(QR_PNG_SIZE).toBeGreaterThanOrEqual(2048);
-  });
-});
-
-describe("QR_OPTIONS", () => {
-  it("usa corrección de errores M o Q (contrato §3.4)", () => {
-    expect(["M", "Q"]).toContain(QR_OPTIONS.errorCorrectionLevel);
-  });
-
-  it("negro sobre blanco con margen de quiet zone", () => {
-    expect(QR_OPTIONS.color).toEqual({ dark: "#000000", light: "#FFFFFF" });
-    expect(QR_OPTIONS.margin).toBeGreaterThan(0);
   });
 });

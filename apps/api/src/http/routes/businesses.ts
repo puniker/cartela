@@ -3,6 +3,7 @@ import {
   businessIdParamsSchema,
   createBusinessRequestSchema,
   setBusinessLogoRequestSchema,
+  setDailyResetRequestSchema,
   slugAvailabilityQuerySchema,
   updateBusinessRequestSchema,
 } from "@cartela/shared";
@@ -50,7 +51,8 @@ export function registerBusinessRoutes(app: FastifyInstance, useCases: UseCases)
       schema: {
         tags,
         summary: "Dar de alta un local",
-        description: "El usuario queda como dueño. Plan `free`, plantilla `clasica` e idiomas `es` y `en`.",
+        description:
+          "El usuario queda como dueño. Plan `free`, plantilla `mantel` (`DEFAULT_TEMPLATE_ID`), idiomas `es` y `en` y sin reinicio diario de agotados.",
         security,
         body: createBusinessRequestSchema,
         response: {
@@ -98,7 +100,7 @@ export function registerBusinessRoutes(app: FastifyInstance, useCases: UseCases)
         tags,
         summary: "Cambiar los datos del local",
         description:
-          "Solo el dueño. Solo cambian las claves presentes. Al cambiar el slug, el anterior queda como redirección (los QR impresos siguen funcionando). Las plantillas premium exigen el plan Pro y `default_language` debe estar entre `enabled_languages` (siempre con `es`). `accent_color`, `background_color` y `font_family` a `null` vuelven a «automático».",
+          "Solo el dueño. Solo cambian las claves presentes. Al cambiar el slug, el anterior queda como redirección (los QR impresos siguen funcionando). `daily_reset_enabled` no se cambia aquí (`PUT …/daily-reset`). Las plantillas premium exigen el plan Pro y `default_language` debe estar entre `enabled_languages` (siempre con `es`). `accent_color`, `background_color` y `font_family` a `null` vuelven a «automático».",
         security,
         params: businessIdParamsSchema,
         body: updateBusinessRequestSchema,
@@ -122,6 +124,26 @@ export function registerBusinessRoutes(app: FastifyInstance, useCases: UseCases)
       },
     },
     async (request) => useCases.businesses.updateBusiness(tenantOf(request), request.body),
+  );
+
+  r.put(
+    routes.businessDailyReset,
+    {
+      preValidation: auth,
+      preHandler: [app.requireBusiness("menu:write")],
+      schema: {
+        tags,
+        summary: "Activar o desactivar el reinicio diario de agotados",
+        description:
+          "Dueño y personal (es disponibilidad de la carta: permiso `menu:write`). Con `daily_reset_enabled: true`, cada día a partir de las 06:00 (Europe/Madrid) los platos agotados antes de esa hora vuelven a estar disponibles. Al activarlo, el primer reinicio es el de la próxima mañana. Idempotente.",
+        security,
+        params: businessIdParamsSchema,
+        body: setDailyResetRequestSchema,
+        response: { ...errorResponses(TENANT_ERRORS, ["validation_failed"]), 200: businessSummarySchema },
+      },
+    },
+    async (request) =>
+      useCases.availability.setDailyReset(tenantOf(request), request.body.daily_reset_enabled),
   );
 
   r.put(

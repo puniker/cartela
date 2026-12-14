@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 
+import { PageHeader } from "@/app/panel/_components/page-header";
 import { DesignEditor } from "@/components/design/design-editor";
 import { requireAdmin } from "@/lib/auth/session";
 import { getTemplateOptions } from "@/lib/settings/templates";
 
-export const metadata: Metadata = { title: "Diseño", robots: { index: false } };
+export const metadata: Metadata = { title: "Diseño de la carta", robots: { index: false } };
 
 export const instant = false;
 
 /**
- * Diseño de la carta pública: plantilla, colores, tipografía y logo, con vista previa en vivo
- * (specs/diseno-carta/spec.md §9). Solo el administrador: el personal vuelve a `/panel`.
+ * Diseño de la carta pública: plantilla, color del local, acento, fondo y letra de los títulos,
+ * con vista previa en vivo (Pencil S1V8xA; spec rediseno-v4 D5–D7). Solo el administrador: el
+ * personal vuelve a `/panel`.
  */
 export default async function DesignPage() {
   const { business } = await requireAdmin("/panel/diseno");
@@ -18,13 +20,10 @@ export default async function DesignPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Diseño</h1>
-        <p className="text-sm text-muted-foreground">
-          Elige cómo se ve tu carta: plantilla, colores, tipografía y logo. Revisa el resultado en la vista previa y
-          guarda cuando te guste.
-        </p>
-      </div>
+      <PageHeader
+        title="Diseño de la carta"
+        description="Elige cómo la ven tus clientes. Los cambios no se publican hasta que pulses «Publicar diseño»."
+      />
       {/* `key` por negocio: al cambiar de local se reinicia el borrador. */}
       <DesignEditor key={`diseno-${business.id}`} business={business} templates={templates} />
     </div>

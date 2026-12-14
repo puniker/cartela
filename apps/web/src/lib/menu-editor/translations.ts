@@ -136,3 +136,27 @@ export function summarizeTranslations(
 export function missingLanguagesLabel(count: number): string {
   return count === 1 ? "Falta 1 idioma" : `Faltan ${count} idiomas`;
 }
+
+/** Punto de estado de una pestaña de idioma del editor (gris, verde, ámbar o rojo). */
+export type TextTabStatus = "empty" | "complete" | "incomplete" | "error";
+
+/**
+ * Estado de una pestaña de idioma a partir de los valores del formulario y los errores:
+ * - error: algún campo de ese idioma tiene error de validación;
+ * - castellano: completo con nombre; vacío sin él;
+ * - otros idiomas: completo si tienen todo lo que tiene el castellano; vacío si aún no hay nombre
+ *   en castellano (nada que traducir); incompleto en el resto de casos.
+ */
+export function textTabStatus(
+  values: FormTranslations,
+  lang: AppLanguage,
+  fields: readonly TranslationField[],
+  errors: Record<string, string>,
+): TextTabStatus {
+  if (Object.keys(errors).some((key) => key.startsWith(`${lang}.`))) return "error";
+  const baseName = values[BASE_LANGUAGE].name.trim();
+  if (lang === BASE_LANGUAGE) return baseName ? "complete" : "empty";
+  if (!baseName) return "empty";
+  const current = fromFormTranslations(values, fields);
+  return getIncompleteLanguages(current, [lang], fields).length === 0 ? "complete" : "incomplete";
+}

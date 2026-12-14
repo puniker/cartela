@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { PLACEHOLDER_SLUG, decideMenuLanguage, menuPath, normalizeRouteSlug } from "./routing";
+import {
+  PLACEHOLDER_SLUG,
+  decideMenuLanguage,
+  menuPath,
+  normalizeRouteSlug,
+  unpublishedMenuLanguage,
+} from "./routing";
 
 describe("normalizeRouteSlug", () => {
   it("pasa a minúsculas los slugs válidos", () => {
@@ -71,5 +77,18 @@ describe("decideMenuLanguage con idiomas activos", () => {
       action: "render",
       lang: "es",
     });
+  });
+});
+
+describe("unpublishedMenuLanguage (carta oculta)", () => {
+  it("usa el idioma de la URL si es uno de los 8, aunque el negocio no lo tenga activo", () => {
+    expect(unpublishedMenuLanguage("fr", "es")).toBe("fr");
+    expect(unpublishedMenuLanguage("eu", "en")).toBe("eu");
+  });
+
+  it("auto o desconocido → el idioma por defecto del negocio", () => {
+    expect(unpublishedMenuLanguage("auto", "ca")).toBe("ca");
+    expect(unpublishedMenuLanguage("xx", "en")).toBe("en");
+    expect(unpublishedMenuLanguage("", "es")).toBe("es");
   });
 });

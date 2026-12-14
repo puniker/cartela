@@ -3,7 +3,7 @@
 import { apiRoutes } from "@cartela/shared/api-routes";
 import { isUuid } from "@cartela/shared/common";
 import { isKeyInFolder, STORAGE_PREFIXES } from "@cartela/shared/images";
-import type { Category, CreatedResponse, Dish } from "@cartela/shared/schemas";
+import type { BusinessSummary, Category, CreatedResponse, Dish } from "@cartela/shared/schemas";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 
@@ -299,3 +299,43 @@ export async function reorderDishesAction(
   done(businessId);
   return { ok: true };
 }
+
+/**
+ * Duplica el plato (spec rediseno-v4 D11): la API crea la copia justo debajo del original, con
+ * «(copia)» en el nombre en castellano, la foto copiada a su propia clave y los mismos alérgenos.
+ */
+export async function duplicateDishAction(businessId: string, dishId: string): Promise<ActionResult<{ id: string }>> {
+  const denied = await precheck(businessId);
+  if (denied) return denied;
+  if (!isUuid(dishId)) return fail("dish_not_found");
+
+  const result = await call<Dish>(apiRoutes.dishDuplicate(businessId, dishId), { method: "POST" });
+  if (!result.ok) return result;
+
+  done(businessId);
+  return { ok: true, data: { id: result.data.id } };
+}
+
+// ---------------------------------------------------------------------------
+// Negocio: reinicio diario de agotados
+// ---------------------------------------------------------------------------
+
+/**
+ * «Volver a poner todo disponible cada mañana a las 6:00» (`daily_reset_enabled`, spec
+ * rediseno-v4 D4). Es disponibilidad de la carta: la API exige `menu:write` (también personal).
+ */
+export async function setDailyResetAction(businessId: string, enabled: boolean): Promise<ActionResult<{ enabled: boolean }>> {
+  const denied = await precheck(businessId);
+  if (denied) return denied;
+  if (typeof enabled !== "boolean") return fail("validation_failed");
+
+  const result = await call<BusinessSummary>(apiRoutes.businessDailyReset(businessId), {
+    method: "PUT",
+    body: { daily_reset_enabled: enabled },
+  });
+  if (!result.ok) return result;
+
+  done(businessId);
+  return { ok: true, data: { enabled: result.data.daily_reset_enabled } };
+}
+

@@ -19,9 +19,9 @@ export const LEGAL_HOLDER = {
 };
 
 /** Fecha de última actualización de los textos legales (formato legible). */
-export const LEGAL_LAST_UPDATED = "12 de noviembre de 2026";
+export const LEGAL_LAST_UPDATED = "12 de diciembre de 2026";
 /** La misma fecha en ISO para `<time dateTime>`. */
-export const LEGAL_LAST_UPDATED_ISO = "2026-12-11";
+export const LEGAL_LAST_UPDATED_ISO = "2026-12-12";
 
 export type CookieInfo = {
   name: string;

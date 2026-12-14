@@ -1,5 +1,5 @@
 import { requireCurrentBusiness } from "@/lib/auth/session";
-import { getMenuPublicUrl, shortMenuUrl } from "@/lib/qr";
+import { getMenuPublicUrl, getMenuQrUrl, shortMenuUrl } from "@/lib/qr";
 import { getQrDesign } from "@/lib/qr-design/api";
 import { parseQrDownloadParams, qrDownloadFilename, type QrDownloadFormat } from "@/lib/qr-design/download";
 import { fetchBusinessLogo, toRasterLogo } from "@/lib/qr-design/logo";
@@ -43,7 +43,8 @@ export async function GET(request: Request) {
     return textResponse(502, "No se ha podido cargar el diseño del QR. Inténtalo de nuevo en unos segundos.");
   }
 
-  const url = getMenuPublicUrl(business.slug);
+  // El código lleva `#qr` (contador de visitas); el texto impreso, la dirección limpia.
+  const url = getMenuQrUrl(business.slug);
   // El logo solo hace falta si lo usa el QR o la plantilla (las pegatinas no lo llevan).
   const needsLogo = design.icon === "logo" || (template !== "solo-qr" && template !== "pegatinas");
   const logo = needsLogo ? await fetchBusinessLogo(business.logo_path) : null;
@@ -66,7 +67,7 @@ export async function GET(request: Request) {
         design,
         logo: logo ? await toRasterLogo(logo) : null,
         businessName: business.name,
-        shortUrl: shortMenuUrl(url),
+        shortUrl: shortMenuUrl(getMenuPublicUrl(business.slug)),
         template,
       });
       body = new Uint8Array(pdf);

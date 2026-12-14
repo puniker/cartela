@@ -32,41 +32,53 @@ pnpm build && pnpm start -p 3100            # en otra terminal
 E2E_BASE_URL=http://localhost:3100 pnpm test:e2e
 ```
 
-### Variables opcionales
+### Variables
 
 | Variable | Para qué |
 |---|---|
 | `E2E_BASE_URL` | URL del servidor contra el que se ejecutan los tests (no arranca ninguno). |
-| `E2E_MENU_SLUG` | Slug de una carta **publicada** con al menos dos idiomas activos (y, a ser posible, alguno inactivo). Activa los tests del selector de idiomas de `carta-publica.spec.ts`. Sin ella, esos tests se saltan. Los E2E no crean datos: la carta tiene que existir ya en el proyecto de pruebas. |
+| `API_URL` | API para preparar datos (por defecto `http://localhost:4000`). |
+
+El secreto interno (`API_INTERNAL_SECRET`) se lee de `apps/web/.env.local` en tiempo de ejecución. No se copia ni se imprime.
 
 ```bash
-E2E_MENU_SLUG=mi-bar-de-pruebas E2E_BASE_URL=http://localhost:3100 pnpm test:e2e e2e/carta-publica.spec.ts
+E2E_BASE_URL=http://localhost:3000 pnpm test:e2e e2e/a11y.spec.ts --project=movil
 ```
 
 ## Qué requiere
 
-- `apps/web/.env.local` (copia de `.env.example`) con:
-  - `API_URL` y `API_INTERNAL_SECRET` de la API (`apps/api`) arrancada en local o en el entorno de pruebas.
-  - `NEXT_PUBLIC_API_PUBLIC_URL` (imágenes) y `NEXT_PUBLIC_SITE_URL=http://localhost:3000` en local.
-- Sin sesión iniciada: los tests no crean usuarios ni datos. Las validaciones de registro se
-  prueban solo con datos que fallan en el servidor antes de llamar a la API.
-- Sin `.env.local` (o sin la API arrancada) el build compila, pero las páginas que consultan la API muestran
-  error de configuración o de conexión. Los tests de landing, registro, acceso y tema no necesitan la API.
+- `apps/web/.env.local` (copia de `.env.example`) con `API_URL`, `API_INTERNAL_SECRET`, `NEXT_PUBLIC_API_PUBLIC_URL` y `NEXT_PUBLIC_SITE_URL`.
+- La API arrancada (en Docker o en el host) con la migración V5 aplicada (plantillas nuevas, `sold_out_at`, `daily_reset_enabled`) y el endpoint de duplicar.
+- La web en `E2E_BASE_URL` (por defecto `http://localhost:3000`).
+
+## Datos de prueba (`global-setup.ts`)
+
+Antes de los tests, `global-setup.ts` crea datos nuevos vía API (el registro de la API admite unos 5 por minuto y IP, así que se registran como mucho 3 usuarios por ejecución):
+
+- Usuario A: negocio «Casa Lucía QA» publicado (es + en), 2 categorías y 4 platos (uno sin traducir).
+- Usuario B: varios locales (vacío, ocultar en escritorio, ocultar en móvil, oculto, y uno por plantilla Mantel/Noche/Mañana). Cada proyecto usa su propio local para que los tests que mutan no se pisen.
+- Usuario C: sin local (para `/onboarding`).
+
+El estado queda en `e2e/.auth/state.json` (tokens: la carpeta entera está ignorada por git). Los tests leen de ahí; no crean usuarios. Los tests que mutan crean sus propios platos con nombre único.
 
 ## Qué cubren (y qué no)
 
-| Fichero | Cubre | Nota |
-|---|---|---|
-| `landing.spec.ts` | Landing 200, CTA a `/registro` y `/login`, pie legal, copy sin tickets/facturas/cobros (criterio 7) | Sin API |
-| `registro.spec.ts` | Validaciones del formulario: vacío, email inválido, contraseña < 8, privacidad sin aceptar | No envía credenciales válidas |
-| `acceso.spec.ts` | `/panel`, `/panel/carta`, `/panel/equipo`, `/onboarding` redirigen a `/login?next=…` (comprobación optimista de la cookie `cartela_sesion` en el proxy); `next` externo no saca del sitio | Solo proxy, sin sesión |
-| `carta-publica.spec.ts` | `/c/<slug>` inexistente → 404. Con `E2E_MENU_SLUG`: fila de banderas (`aria-current` en el idioma actual, enlaces ≥ 44 px, nombre accesible que contiene el texto visible, `hreflang`), cambio de idioma a `/c/<slug>/<code>` y redirección de un idioma inactivo a uno activo | Los tests de idiomas se saltan sin `E2E_MENU_SLUG` |
-| `tema.spec.ts` | `/` y `/login`: sin flash de tema (la clase `dark` de `<html>` ya está cuando se inserta el primer contenido visible, por `prefers-color-scheme: dark` y por `theme=dark` en `localStorage`), el toggle cambia el tema (menú de la landing y botón ligero de login) y, en `movil`, botones, enlaces-botón y campos de al menos 44 px | Sin API ni sesión |
+| Fichero | Cubre |
+|---|---|
+| `landing.spec.ts` | Landing 200, CTA «Crear mi carta gratis» → /registro, «Entrar» → /login, pie legal, copy sin tickets/facturas/cobros. |
+| `registro.spec.ts` | Validaciones del formulario (vacío, email, contraseña < 8, privacidad). No envía credenciales válidas. |
+| `acceso.spec.ts` | Rutas protegidas (`/panel`, `/panel/carta`, `/panel/carta/idiomas`, `/panel/mas`, `/panel/visitas`, …) redirigen a `/login?next=…`; `next` externo no saca del sitio. |
+| `tema.spec.ts` | Solo tema claro (D1): con modo oscuro del sistema o `theme=dark`, sigue en claro y no hay selector. Móvil: objetivos ≥ 44 px en `/` y `/login`. |
+| `carta-publica.spec.ts` | `/c/<slug>` inexistente → 404. Selector de idiomas (hoja, `aria-current`, 44 px, Escape, navegación) y redirección de idioma inactivo. |
+| `carta-estados.spec.ts` | Ocultar y publicar desde Ajustes (404 noindex «no está disponible», vuelve con 200), carta vacía, pie «hecha con Cartela», `<html lang>`, plantillas Mantel/Noche/Mañana (Noche oscura). |
+| `panel-agotados.spec.ts` | Marcar agotado desde Inicio («desde las HH:MM», Europa/Madrid ±1 min), reflejo en la carta pública, «Ya hay», y el interruptor de reinicio diario (persistido). |
+| `panel-duplicar.spec.ts` | Duplicar plato («(copia)» justo debajo, mismo precio y alérgenos) y aislamiento: otro local no puede duplicar platos ajenos. |
+| `panel-navegacion.spec.ts` | `/panel/idiomas` → `/panel/carta/idiomas`; Visitas y Equipo «Próximamente»; `/panel/mas` → `/panel` en escritorio; tab bar móvil. |
+| `webhook-revalidate.spec.ts` | `POST /api/revalidate`: 401 sin clave o con clave errónea; 400 con cuerpo inválido; 204 con un `business_ids` válido. |
+| `a11y.spec.ts` | axe-core (WCAG 2.0 A/AA y 2.1 AA, falla por `serious`/`critical`) en las páginas clave; objetivos ≥ 44 px en móvil; foco visible; teclado (hoja de idiomas, diálogo de categoría, menú); `aria-label` en castellano. |
+| `visitas.spec.ts` | Visitas de la carta: una apertura cuenta 1 (`sendBeacon` 204, sin cookies ni storage) y en Inicio; recargar, cambiar de idioma, la sesión del panel, la vista previa y la carta oculta no suman. QR `#qr` con 307 (idioma no activo) y 308 (slug antiguo) cuenta como `qr` y la URL queda sin `#qr`. En `/panel/visitas`: teclado en «Visitas por día» (Tab, flechas, Inicio/Fin, tooltip), selector de mes (Enter/Escape, meses deshabilitados) y zoom 200 % sin scroll horizontal. |
 
-Pendiente de implementar en E2E (requiere datos o servicios externos):
-- Confirmación de contraseña: el formulario de registro no tiene campo de repetición; si se añade, cubrir "no coincide".
-- Errores que solo aparecen tras llamar a la API (contraseña rechazada, límite de envíos): no se
-  prueban aquí para no crear usuarios reales.
+axe-core se usa desde el store de pnpm (`node_modules/.pnpm/axe-core@4.*`) sin instalar nada nuevo (`helpers/axe.ts`).
 
 ## Pruebas manuales (no automatizables aquí)
 

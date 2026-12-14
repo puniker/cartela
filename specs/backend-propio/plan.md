@@ -80,16 +80,17 @@ Convenciones:
 | `sessions` | `id` PK · `user_id` FK CASCADE · `token_hash TEXT UNIQUE` (sha256 hex) · `created_at`, `expires_at`, `last_seen_at` · `user_agent`, `ip` (nullable, truncados) · índice `(user_id)` |
 | `auth_tokens` | `id` PK · `user_id` FK CASCADE · `purpose CHECK IN ('email_verification','password_reset')` · `token_hash UNIQUE` · `next_path TEXT NULL` · `created_at`, `expires_at`, `used_at NULL`. Verificación 24 h, reset 1 h. Un token nuevo invalida los anteriores del mismo propósito. |
 | `oauth_states` | `state_hash` PK · `provider` · `code_verifier` · `nonce` · `next_path NULL` · `created_at`, `expires_at` (10 min). Un solo uso. |
-| `templates` | igual que hoy: `id` PK, `name`, `description`, `is_premium`, `position`. Seed: clasica, moderna, minimal, pizarra (premium), terraza (premium). |
+| `templates` | igual que hoy: `id` PK, `name`, `description`, `is_premium`, `position`. Seed V2: clasica, moderna, minimal, pizarra (premium), terraza (premium). **V5** (rediseño v4): gratuitas `mantel` (Restaurante, 1), `noche` (Bar de copas, 2), `manana` (Cafetería y zumos, 3); premium `pizarra` (Taberna, 4), `terraza` (Chiringuito, 5), `vermut` (Bar de barrio, 6), `mercado` (Casa de comidas, 7). `clasica`, `moderna` y `minimal` se borran y sus negocios pasan a `mantel`. |
 | `allergens` | `code` PK, `icon`, `position`, `texts` JSON con las 8 claves de idioma. Seed: los 14 de la UE con los textos **exactos** de `20261112000006_seed_catalogs.sql`. |
-| `businesses` | `id` PK · `name` (1–80 tras trim) · `slug UNIQUE COLLATE NOCASE` (minúsculas, 3–60, formato) · `logo_path NULL` (debe empezar por `logos/{id}/`) · `location NULL` (≤ 200) · `template_id` FK→templates DEFAULT `'clasica'` · `primary_color` DEFAULT `'#1F4E79'` (`#RRGGBB`) · `accent_color NULL` y `background_color NULL` (`#RRGGBB`; `NULL` = automático, V3) · `font_family NULL` (`CHECK IN ('serif','sans','rounded')`; `NULL` = la de la plantilla, V3) · `default_language` DEFAULT `'es'` · `enabled_languages TEXT` JSON array DEFAULT `'["es","en"]'` · `plan CHECK IN ('free','pro')` DEFAULT `'free'` · `is_published` DEFAULT 1 · `created_by` FK→users ON DELETE SET NULL · `created_at`, `updated_at` |
+| `businesses` | `id` PK · `name` (1–80 tras trim) · `slug UNIQUE COLLATE NOCASE` (minúsculas, 3–60, formato) · `logo_path NULL` (debe empezar por `logos/{id}/`) · `location NULL` (≤ 200) · `template_id` FK→templates (DEFAULT `'clasica'` de V1, **muerto desde V5**: la API fija siempre `DEFAULT_TEMPLATE_ID` = `mantel` y un INSERT que dependiera del DEFAULT falla por la FK; no se reconstruye la tabla porque el DROP borraría en cascada los datos de todos los negocios) · `primary_color` DEFAULT `'#1F4E79'` (`#RRGGBB`) · `accent_color NULL` y `background_color NULL` (`#RRGGBB`; `NULL` = automático, V3) · `font_family NULL` (`CHECK IN ('serif','sans','rounded')`; `NULL` = la de la plantilla, V3) · `default_language` DEFAULT `'es'` · `enabled_languages TEXT` JSON array DEFAULT `'["es","en"]'` · `plan CHECK IN ('free','pro')` DEFAULT `'free'` · `is_published` DEFAULT 1 · `daily_reset_enabled` DEFAULT 0 (bool, V5) · `last_daily_reset_on NULL` (`YYYY-MM-DD`, fecha local de Madrid del último reinicio diario aplicado; V5; índice parcial `WHERE daily_reset_enabled = 1`) · `created_by` FK→users ON DELETE SET NULL · `created_at`, `updated_at` |
 | `business_members` | `business_id` FK CASCADE · `user_id` FK CASCADE · `role CHECK IN ('admin','staff')` · `created_at` · PK `(business_id, user_id)` · índice `(user_id)`. Sin restricción de "un solo admin" (se deja abierto a varios). |
 | `slug_redirects` | `old_slug` PK `COLLATE NOCASE` · `business_id` FK CASCADE · `created_at` |
 | `categories` | `id` PK · `business_id` FK CASCADE · `position` · `is_visible` · `translations` JSON (campos: `name`) · `created_at`, `updated_at` · `UNIQUE(id, business_id)` · índice `(business_id, position)` |
-| `dishes` | `id` PK · `business_id` FK CASCADE · `category_id` · `position` · `price_cents NULL ≥ 0` · `image_path NULL` (debe empezar por `dish-images/{business_id}/{id}/`) · `is_available` · `translations` JSON (`name`, `description`) · timestamps · `UNIQUE(id, business_id)` · **FK compuesta** `(category_id, business_id)` → `categories(id, business_id)` ON DELETE CASCADE · índices `(business_id)`, `(category_id, business_id, position)` |
+| `dishes` | `id` PK · `business_id` FK CASCADE · `category_id` · `position` · `price_cents NULL ≥ 0` · `image_path NULL` (debe empezar por `dish-images/{business_id}/{id}/`) · `is_available` · `sold_out_at NULL` (V5: ISO UTC, desde cuándo está agotado; `CHECK (sold_out_at IS NULL OR is_available = 0)`; los agotados anteriores a V5 se rellenaron con su `updated_at`) · `translations` JSON (`name`, `description`) · timestamps · `UNIQUE(id, business_id)` · **FK compuesta** `(category_id, business_id)` → `categories(id, business_id)` ON DELETE CASCADE · índices `(business_id)`, `(category_id, business_id, position)` |
 | `dish_allergens` | `dish_id` · `business_id` FK CASCADE · `allergen_code` FK→allergens · PK `(dish_id, allergen_code)` · FK compuesta `(dish_id, business_id)` → `dishes(id, business_id)` CASCADE |
 | `upload_tickets` | `id` PK · `token_hash UNIQUE` · `business_id` FK CASCADE · `user_id` FK CASCADE · `kind CHECK IN ('logo','dish_image')` · `dish_id NULL` · `storage_key` · `content_type` · `max_bytes` · `created_at`, `expires_at` (10 min), `used_at NULL` |
 | `qr_designs` | `business_id` PK y FK→businesses CASCADE (1:1; sin fila = `DEFAULT_QR_DESIGN`) · `design TEXT` objeto JSON versionado (`CHECK json_valid AND json_type = 'object'`; validación completa con `qrDesignSchema` de `shared`) · `updated_by` FK→users ON DELETE SET NULL (índice) · `created_at`, `updated_at`. V4, `specs/qr-personalizable/spec.md` |
+| `menu_visits` | `id INTEGER PRIMARY KEY AUTOINCREMENT` · `business_id` FK CASCADE · `visited_at` (ISO UTC) · `local_date` (`YYYY-MM-DD` de Europe/Madrid) · `local_hour` 0–23 · `local_weekday` 1–7 (ISO, 1 = lunes) · `device_language NULL` (subetiqueta primaria de 2–3 letras minúsculas; `NULL` = desconocido) · `source CHECK IN ('qr','link')` · índice `(business_id, local_date)`. Un evento por apertura de la carta pública; fecha, hora y día locales los calcula la API con su reloj. **Nunca** IP, user agent ni identificador del visitante. Retención indefinida (deuda). V6, `specs/visitas/spec.md` §5 |
 
 Fuera de alcance (no se crean ahora): `business_invitations`. Se añadirá con su propia migración cuando se implemente el equipo.
 
@@ -102,10 +103,12 @@ Fuera de alcance (no se crean ahora): `business_invitations`. Se añadirá con s
 | Cambio de slug → upsert del antiguo en `slug_redirects` y borrado de la redirección propia igual al nuevo | caso de uso `UpdateBusinessSettings`, en una transacción |
 | Plantilla premium con plan `free` → `premium_template` | caso de uso |
 | `enabled_languages`: sin duplicados, ordenado en el orden canónico (es, eu, ca, gl, en, fr, de, it), contiene `es`, y `default_language ∈ enabled_languages` | `shared` (normalizador) + dominio |
-| `create_business`: nombre/ubicación válidos, slug libre, plan `free`, plantilla `clasica`, membresía del creador | caso de uso `CreateBusiness` (rol **`admin`**) en una transacción |
+| `create_business`: nombre/ubicación válidos, slug libre, plan `free`, plantilla `DEFAULT_TEMPLATE_ID` (`mantel` desde V5), membresía del creador | caso de uso `CreateBusiness` (rol **`admin`**) en una transacción |
+| Agotados (V5): al pasar `is_available` 1→0 se fija `sold_out_at = now` (crear con `is_available: false`, `PATCH`); 0→0 conserva la hora; →1 la quita | dominio `availabilityChange` + casos de uso `createDish`/`updateDish` |
+| Reinicio diario de agotados (V5) | caso de uso `runDailyReset` + tarea programada (§6.4) |
 | `reorder_categories` / `reorder_dishes`: el array debe ser exactamente el conjunto actual → `invalid_ids`; `position` = índice | casos de uso |
 | `set_dish_allergens`: reemplaza el conjunto; códigos válidos → `invalid_allergen` | caso de uso |
-| `get_public_menu` (forma, filtros `is_published`/`is_visible`/`is_available`, orden `position, created_at, id`, alérgenos ordenados por `allergens.position`, filtro de traducciones por `enabled_languages`, `redirect` por slug antiguo solo si el negocio está publicado) | caso de uso `GetPublicMenu` |
+| `get_public_menu` (forma, filtros `is_published`/`is_visible`, orden `position, created_at, id`, alérgenos ordenados por `allergens.position`, filtro de traducciones por `enabled_languages`, `redirect` por slug antiguo solo si el negocio está publicado). Rediseño v4: los platos agotados ya no se filtran (salen con `is_available: false`) y la carta oculta responde `unpublished` (§6.5) | caso de uso `GetPublicMenu` |
 | RLS (`is_member`, `is_owner`) | guard HTTP + `AuthorizationPolicy` + repositorios con scope de tenant (§5) |
 | Storage policies (carpeta por negocio, tipos y tamaños) | caso de uso de subida + adaptador de almacenamiento (§7) |
 
@@ -116,8 +119,9 @@ Roles: `admin` (antes `owner`) y `staff` (previsto, no se puede crear todavía).
 | Permiso | admin | staff |
 |---|---|---|
 | `business:read` (ver negocio, QR) | ✓ | ✓ |
-| `menu:read`, `menu:write` (categorías, platos, alérgenos, fotos, disponibilidad, orden) | ✓ | ✓ |
+| `menu:read`, `menu:write` (categorías, platos, alérgenos, fotos, disponibilidad, orden, duplicar platos y el reinicio diario de agotados) | ✓ | ✓ |
 | `qr:write` (guardar el diseño del QR; leerlo usa `business:read`) | ✓ | ✓ |
+| `visits:read` (cifras agregadas de visitas de la carta) | ✓ | ✓ |
 | `business:update` (ajustes, slug, logo, plantilla, color, idiomas, publicación) | ✓ | ✗ |
 | `team:manage` (futuro) | ✓ | ✗ |
 
@@ -185,18 +189,21 @@ type BusinessSummary = {
   template_id: string; primary_color: string;
   accent_color: string | null; background_color: string | null; font_family: MenuFont | null; // null = automático
   default_language: AppLanguage; enabled_languages: AppLanguage[]; plan: BusinessPlan; is_published: boolean;
+  daily_reset_enabled: boolean; // V5: reinicio diario de agotados a las 06:00 de Madrid
 };
 type Membership = { role: MemberRole; business: BusinessSummary };
 
 type Category = { id: string; position: number; is_visible: boolean; translations: Translations<"name"> };
 type Dish = {
   id: string; category_id: string; position: number; price: number | null; image_path: string | null;
-  is_available: boolean; translations: Translations<"name" | "description">; allergen_codes: AllergenCode[];
+  is_available: boolean; sold_out_at: string | null; // V5: ISO UTC; null si está disponible
+  translations: Translations<"name" | "description">; allergen_codes: AllergenCode[];
 };
 type Template = { id: string; name: string; description: string | null; is_premium: boolean; position: number };
 type Allergen = { code: AllergenCode; icon: string; position: number; texts: Record<AppLanguage, string> };
-type PublicMenuResult = /* misma forma que el antiguo get_public_menu: status ok|redirect|not_found, business, categories[].dishes[] */;
+type PublicMenuResult = /* basado en el antiguo get_public_menu: status ok|unpublished|redirect|not_found (§6.5) */;
 // PublicMenuBusiness (business de `ok`) incluye también accent_color, background_color y font_family.
+// PublicMenuDish incluye is_available (rediseño v4); nunca sold_out_at.
 ```
 
 `logo_path` e `image_path` son **claves de almacenamiento completas** (`logos/{business_id}/logo-….webp`, `dish-images/{business_id}/{dish_id}/foto-….jpg`). URL pública: `${NEXT_PUBLIC_API_PUBLIC_URL}/files/<clave>` (helper en `shared`: `publicFileUrl(baseUrl, key)`).
@@ -244,9 +251,10 @@ Contraseñas: mínimo 8 caracteres (`MIN_PASSWORD_LENGTH` en `shared`), máximo 
 | Método y ruta | Permiso | Body | Respuesta / errores |
 |---|---|---|---|
 | `GET /v1/slugs/availability?slug=&business_id=` | sesión | — | `{ available: boolean, reason: "slug_invalid" \| "slug_reserved" \| "slug_taken" \| null }`. `business_id` solo cuenta si el usuario es miembro |
-| `POST /v1/businesses` | sesión | `{ name, slug, location? }` | `201 BusinessSummary` (creador = `admin`). `invalid_name`, `invalid_location`, `slug_*` |
+| `POST /v1/businesses` | sesión | `{ name, slug, location? }` | `201 BusinessSummary` (creador = `admin`; plantilla `mantel`, `daily_reset_enabled: false`). `invalid_name`, `invalid_location`, `slug_*` |
 | `GET /v1/businesses/:businessId` | `business:read` | — | `BusinessSummary` |
 | `PATCH /v1/businesses/:businessId` | `business:update` | parcial de `{ name, slug, location, template_id, primary_color, accent_color, background_color, font_family, default_language, enabled_languages, is_published }` (`accent_color`/`background_color`: `#RRGGBB` o `null`; `font_family`: `serif`/`sans`/`rounded` o `null`; `null` = automático) | `{ business: BusinessSummary, previous_slug: string \| null }`. `slug_*`, `premium_template`, `invalid_languages`, `invalid_color`, `invalid_font`, `template_not_found` |
+| `PUT /v1/businesses/:businessId/daily-reset` | `menu:write` | `{ daily_reset_enabled: boolean }` | `BusinessSummary`. Activa/desactiva el reinicio diario de agotados (§6.4). Idempotente. Al activarlo se da por aplicado el día vigente: el primer reinicio es la próxima mañana. `PATCH` del negocio no lo cambia (ignora la clave). `validation_failed` |
 | `PUT /v1/businesses/:businessId/logo` | `business:update` | `{ path: string \| null }` | `BusinessSummary`. La ruta debe estar en `logos/{businessId}/` y existir; borra el fichero anterior. `invalid_path` |
 
 **Carta** 🔒 (permiso `menu:read` / `menu:write`)
@@ -259,7 +267,8 @@ Contraseñas: mínimo 8 caracteres (`MIN_PASSWORD_LENGTH` en `shared`), máximo 
 | `PUT /v1/businesses/:businessId/categories/order` | `{ ids: string[] }` | `204`. `invalid_ids` |
 | `GET /v1/businesses/:businessId/dishes/:dishId` | — | `Dish`. `dish_not_found` |
 | `POST /v1/businesses/:businessId/dishes` | `{ category_id, translations, price, is_available?, allergen_codes }` | `201 { id }`. `category_not_found`, `translations_invalid`, `invalid_price`, `invalid_allergen` |
-| `PATCH /v1/businesses/:businessId/dishes/:dishId` | parcial de `{ category_id, translations, price, is_available, allergen_codes }` | `Dish` (al cambiar de categoría va al final de la nueva) |
+| `PATCH /v1/businesses/:businessId/dishes/:dishId` | parcial de `{ category_id, translations, price, is_available, allergen_codes }` | `Dish` (al cambiar de categoría va al final de la nueva; `is_available` → `sold_out_at`, ver §3.2) |
+| `POST /v1/businesses/:businessId/dishes/:dishId/duplicate` | — | `201 Dish` (el plato nuevo). Justo detrás del original (desplaza los siguientes de la categoría); mismas traducciones con « (copia)» al final de `es.name` (recortado a 150), precio, alérgenos, disponibilidad y `sold_out_at`, categoría. La foto se copia (`FileStorage.copy`) a `dish-images/{businessId}/{nuevoId}/…`; si el fichero ya no existe, la copia va sin foto. `dish_not_found` |
 | `PUT /v1/businesses/:businessId/dishes/:dishId/image` | `{ path: string \| null }` | `Dish`. La ruta debe estar en `dish-images/{businessId}/{dishId}/` y existir; borra el fichero anterior. `invalid_path` |
 | `DELETE /v1/businesses/:businessId/dishes/:dishId` | — | `204` (borra su foto) |
 | `PUT /v1/businesses/:businessId/categories/:categoryId/dishes/order` | `{ ids }` | `204`. `invalid_ids`, `category_not_found` |
@@ -267,8 +276,14 @@ Contraseñas: mínimo 8 caracteres (`MIN_PASSWORD_LENGTH` en `shared`), máximo 
 **QR** 🔒 (`specs/qr-personalizable/spec.md`)
 | Método y ruta | Permiso | Body | Respuesta / errores |
 |---|---|---|---|
-| `GET /v1/businesses/:businessId/qr-design` | `business:read` | — | `QrDesignResponse` = `{ design: QrDesign, updated_at: string \| null }`. Sin diseño guardado (o JSON guardado que no valida, con aviso en el log) → `DEFAULT_QR_DESIGN` y `updated_at: null` |
+| `GET /v1/businesses/:businessId/qr-design` | `business:read` | — | `QrDesignResponse` = `{ design: QrDesign, updated_at: string \| null }`. Sin diseño guardado (o JSON guardado que no valida, con aviso en el log) → `DEFAULT_QR_DESIGN` (negro sobre blanco con el símbolo de Cartela: `icon: "preset"`, `icon_preset: "cartela"`) y `updated_at: null`. Cambiar el por defecto no toca los diseños guardados (cada fila es el documento completo) |
 | `PUT /v1/businesses/:businessId/qr-design` | `qr:write` | `QrDesign` completo (objeto estricto: clave desconocida → `invalid_qr_design`) | `QrDesignResponse` (upsert). `validation_failed` con `field_errors`: `invalid_color`, `invalid_qr_title`, `invalid_qr_design`, `qr_low_contrast` (contraste < 2:1, en `foreground`) |
+
+**Visitas** (`specs/visitas/spec.md`, §6.6)
+| Método y ruta | Auth | Body / query | Respuesta / errores |
+|---|---|---|---|
+| `POST /v1/public/menus/:slug/visits` | `X-Internal-Key`, sin sesión; rate limit propio `visit` (30/min por IP del visitante) | `{ source: "qr" \| "link", device_language?: string \| null }` (`recordMenuVisitSchema`; el idioma se normaliza a su subetiqueta primaria y si no es `/^[a-z]{2,3}$/` queda `null`, sin error) | `204`. Slug actual o antiguo (cuenta para el local actual). `404 not_found` si el slug no existe/no es válido o la carta está oculta; `validation_failed` |
+| `GET /v1/businesses/:businessId/visits?month=YYYY-MM` 🔒 | `visits:read` | `month` opcional (`visitStatsQuerySchema`; por defecto el mes en curso de Madrid; desde `2000-01`) | `VisitStats` (`visitStatsSchema`). Mes futuro → `validation_failed` con `field_errors.month`; mes anterior al alta → ceros |
 
 **Subidas**
 | Método y ruta | Auth | Body | Respuesta / errores |
@@ -282,7 +297,7 @@ Límites (en `shared`): logo 2 MB, foto de plato 5 MB; tipos `image/png`, `image
 | `GET /files/*` | pública | Sirve solo claves bajo `logos/` y `dish-images/` con extensión permitida, sin `..`; `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Type` por extensión. `404` si no existe. |
 
 **Carta pública** (`X-Internal-Key`, sin sesión)
-| `GET /v1/public/menus/:slug` | `PublicMenuResult` con la forma exacta de `get_public_menu` (contrato §2.6) incluido `status` `ok`/`redirect`/`not_found` (siempre `200`); `business` añade `accent_color`, `background_color` y `font_family` (V3) |
+| `GET /v1/public/menus/:slug` | `PublicMenuResult` basado en `get_public_menu` (contrato §2.6) con `status` `ok`/`unpublished`/`redirect`/`not_found` (siempre `200`); `business` de `ok` añade `accent_color`, `background_color` y `font_family` (V3); platos con `is_available` y estado `unpublished` (rediseño v4, §6.5) |
 
 ### 6.3 Códigos de error (`ERROR_CODES` en `@cartela/shared`)
 
@@ -292,9 +307,42 @@ Se conservan todos los `hint` actuales que siguen teniendo sentido y se añaden 
 
 Los de invitaciones (`already_member`, `invitation_*`, `email_mismatch`) se quedan reservados para cuando vuelva el equipo; no se emiten ahora.
 
+### 6.4 Reinicio diario de agotados y revalidación de la carta pública (V5)
+
+- **Tarea programada** dentro del proceso de la API (`src/jobs/daily-reset-job.ts`, `setInterval` de 60 s con `unref`, sin dependencias; se desactiva con `DAILY_RESET_JOB_ENABLED=false`; los tests no la arrancan). Ejecuta el caso de uso `runDailyReset`.
+- **Día de reinicio**: fecha local de `Europe/Madrid` del último corte de las 06:00 ya pasado (antes de las 06:00 es el día anterior). Un negocio está pendiente si `daily_reset_enabled = 1` y `last_daily_reset_on` es nulo o anterior. Cada negocio va en su transacción: se reserva con un `UPDATE … WHERE last_daily_reset_on < día` (idempotente con varias ejecuciones o procesos) y se ponen `is_available = 1, sold_out_at = NULL` en los platos agotados **antes del corte** (los agotados después siguen así hasta el día siguiente). Si la API estaba parada a las 06:00, se aplica al arrancar.
+- **Frescura de la carta pública**: la web cachea `getPublicMenu` con `cacheTag(menu:<business_id>)` y solo revalida desde server actions, así que la API avisa a la web con un **webhook** cuando el reinicio cambia algún plato:
+  - `POST ${WEB_REVALIDATE_URL}` (por defecto `${WEB_BASE_URL}/api/revalidate`, `WEB_WEBHOOK_PATHS.menuRevalidation` en `shared`).
+  - Cabeceras: `Content-Type: application/json`, `X-Internal-Key: <API_INTERNAL_SECRET>` (el mismo secreto compartido).
+  - Body: `{ "business_ids": string[] }` (`menuRevalidationRequestSchema`: 1–100 UUID; la API trocea).
+  - La web compara la clave en tiempo constante, valida el body (401/400 si no) y revalida `menu:<id>` de cada id; responde 2xx (204).
+  - Tolerante a fallos: timeout de 5 s; si no es 2xx se registra y se reintenta en las ejecuciones siguientes (hasta 10, una por minuto); después, error en el log y la carta se refresca al caducar la caché de la web.
+
+### 6.5 Carta pública: agotados y carta oculta (rediseño v4)
+
+`GET /v1/public/menus/:slug` sigue respondiendo **siempre `200`** con el resultado en `status` (no se añade código de error): así la web cachea también este estado con `'use cache'` (los errores se lanzan y no se cachean) y no cambia la forma genérica de `ApiErrorBody`.
+
+- **Agotados**: `ok` incluye todos los platos de las categorías visibles. Cada plato lleva `is_available: boolean` (mismo nombre que en el panel); `false` = agotado, la carta lo pinta con «Agotado» y la foto apagada. `sold_out_at` **no** se expone en la carta pública. Los platos de categorías ocultas (`is_visible = 0`), agotados o no, siguen fuera.
+- **Carta oculta** (`is_published = 0`, por el slug actual):
+  ```json
+  { "status": "unpublished",
+    "business": { "id": "…", "name": "Bar Txoko", "logo_path": "logos/…/logo-….webp" | null,
+                  "primary_color": "#1F4E79", "default_language": "es" } }
+  ```
+  Nada más del negocio (ni ubicación, ni plantilla, ni idiomas activos, ni la carta). `id` es para que la web etiquete la respuesta con `menu:<business_id>` además de `menu-slug:<slug>`: al volver a publicar, la server action de ajustes llama a `revalidateMenu(businessId)` y el estado se invalida al momento.
+- **Slug antiguo** de un negocio con la carta oculta: `not_found`, como antes (solo redirigen los publicados). Negocio inexistente o slug no válido: `not_found`.
+- **Web** (`apps/web`, tarea de la carta pública): `normalizePublicMenu` mapea `is_available === false` a `soldOut` y el estado `unpublished` a la pantalla «Carta no disponible» (nombre, logo y color del local; textos en el idioma de la URL si es uno de los 8, si no en `default_language`). Esa página no es indexable: responde **404** con `noindex`, como `not_found` (la página llama a `notFound()` y el layout de `app/c/[slug]/[lang]` le pasa al `not-found.tsx` la pantalla con los datos del local); la respuesta queda en caché con `menu:<id>` y `menu-slug:<slug>`, así que al volver a publicar desde Ajustes la carta vuelve al momento. API y web se despliegan juntas (una web antigua pintaría los agotados como disponibles).
+
+### 6.6 Visitas de la carta (V6)
+
+Contrato completo, privacidad y qué cuenta como visita en `specs/visitas/spec.md` (§2, §3, §6). Resumen del lado de la API:
+
+- **Registro** (`recordMenuVisit`): lo llama el route handler de la web (`/api/visitas`), que ya ha descartado sesiones del panel y bots. Resuelve el slug como la carta pública (actual o antiguo vía `slug_redirects`); solo cuenta si la carta está publicada. Fecha, hora y día de la semana locales de Madrid con el puerto `Clock` e `Intl` (cambios de hora incluidos). La IP solo se usa en memoria para el rate limit `visit`.
+- **Estadísticas** (`getVisitStats`): `current` (mes en curso: del 1 a hoy; mes pasado: entero), `comparison` (mes anterior: del 1 al mismo día, limitado al último día de ese mes, o entero si el mes pedido ya ha pasado) y `previous_month_daily` (mes anterior entero). Series diarias densas; idiomas conocidos de más a menos visitas más `unknown_language_visits`; `sources`; `by_weekday_hour` solo con celdas > 0. `first_visit_at` es de toda la historia y `business_created_at` el alta del local. Las agregaciones son `GROUP BY` en SQL acotadas por `business_id` y rango de `local_date` (índice `menu_visits_business_date_idx`). Las cifras derivadas (variaciones, medias, porcentajes) las calcula la web.
+
 ## 7. Imágenes
 
-- Puerto `FileStorage { put(key, stream|buffer, contentType), exists(key), delete(key), read(key) }`. Adaptador `LocalDiskFileStorage(STORAGE_DIR)` con escritura atómica (fichero temporal + `rename`). El día que se pase a S3 solo cambia el adaptador y la URL pública.
+- Puerto `FileStorage { put(key, stream|buffer, contentType), exists(key), delete(key), read(key), copy(sourceKey, targetKey) }` (`copy`, atómica, para duplicar platos; V5). Adaptador `LocalDiskFileStorage(STORAGE_DIR)` con escritura atómica (fichero temporal + `rename`). El día que se pase a S3 solo cambia el adaptador y la URL pública.
 - Claves generadas por la API (nunca por el cliente): `logos/{business_id}/logo-<timestamp>-<rand>.<ext>`, `dish-images/{business_id}/{dish_id}/foto-<timestamp>-<rand>.<ext>`. Nombre único por subida (CDN/optimizador no sirven la anterior).
 - Flujo en la web (mismo esquema que hoy: subir y después guardar la ruta con server action):
   1. Cliente valida tipo/tamaño (UX) → server action `requestUploadAction(businessId, kind, dishId?, contentType, size)` → API `POST …/uploads` → `{ upload_url, path }`.
@@ -306,7 +354,7 @@ Los de invitaciones (`already_member`, `invitation_*`, `email_mismatch`) se qued
 
 ## 8. Flyway y Docker
 
-- Migraciones en `apps/api/db/migrations/`: `V1__schema.sql` (todas las tablas e índices de §3), `V2__seed_catalogs.sql` (plantillas y 14 alérgenos con los textos exactos del seed actual). `V3__menu_design.sql` (columnas `accent_color`, `background_color` y `font_family` de `businesses`, nulas por defecto; `specs/diseno-carta/spec.md` §4). Inmutables una vez aplicadas; cambios futuros = `V4__…`.
+- Migraciones en `apps/api/db/migrations/`: `V1__schema.sql` (todas las tablas e índices de §3), `V2__seed_catalogs.sql` (plantillas y 14 alérgenos con los textos exactos del seed actual). `V3__menu_design.sql` (columnas `accent_color`, `background_color` y `font_family` de `businesses`, nulas por defecto; `specs/diseno-carta/spec.md` §4). `V4__qr_designs.sql` (tabla `qr_designs`, un diseño de QR por negocio; `specs/qr-personalizable/spec.md` §4). `V5__rediseno_v4.sql` (plantillas `mantel`/`noche`/`manana` y premium `pizarra`/`terraza`/`vermut`/`mercado`, negocios a `mantel`; `dishes.sold_out_at`; `businesses.daily_reset_enabled` y `last_daily_reset_on`; `specs/rediseno-v4/spec.md` §4). Inmutables una vez aplicadas; cambios futuros = `V6__…`.
 - `docker-compose.yml` en la raíz:
   - `flyway`: imagen oficial `flyway/flyway` con versión fijada, `command: migrate`, `-url=jdbc:sqlite:/data/db/cartela.db`, monta `./apps/api/db/migrations:/flyway/sql:ro` y el volumen de la BD. One-shot.
   - `api`: build `apps/api/Dockerfile` (multi-stage, `node:24-bookworm-slim`, usuario no root, `pnpm deploy`/bundle), `depends_on: { flyway: { condition: service_completed_successfully } }`, volúmenes `db` (`/data/db`) y `files` (`/data/files`), `env_file: apps/api/.env`, `healthcheck` a `/health`, `restart: unless-stopped`, puerto 4000.
@@ -315,7 +363,7 @@ Los de invitaciones (`already_member`, `invitation_*`, `email_mismatch`) se qued
 
 ## 9. Variables de entorno
 
-`apps/api/.env.example`: `NODE_ENV`, `HOST=0.0.0.0`, `PORT=4000`, `LOG_LEVEL`, `DATABASE_PATH=/data/db/cartela.db`, `STORAGE_DIR=/data/files`, `API_PUBLIC_URL` (URL pública HTTPS de la API, para `upload_url`), `WEB_BASE_URL` (enlaces de email y `redirect_uri`), `CORS_ORIGINS` (lista separada por comas; por defecto `WEB_BASE_URL`), `API_INTERNAL_SECRET` (≥ 32 caracteres), `TRUST_PROXY` (p. ej. `1` o la IP del proxy del NAS), `SESSION_TTL_DAYS=30`, `RESEND_API_KEY?`, `EMAIL_FROM?`, `EMAIL_OUTBOX_DIR?` (solo dev/test), `GOOGLE_CLIENT_ID?`, `GOOGLE_CLIENT_SECRET?`.
+`apps/api/.env.example`: `NODE_ENV`, `HOST=0.0.0.0`, `PORT=4000`, `LOG_LEVEL`, `DATABASE_PATH=/data/db/cartela.db`, `STORAGE_DIR=/data/files`, `API_PUBLIC_URL` (URL pública HTTPS de la API, para `upload_url`), `WEB_BASE_URL` (enlaces de email y `redirect_uri`), `CORS_ORIGINS` (lista separada por comas; por defecto `WEB_BASE_URL`), `API_INTERNAL_SECRET` (≥ 32 caracteres), `TRUST_PROXY` (p. ej. `1` o la IP del proxy del NAS), `SESSION_TTL_DAYS=30`, `RESEND_API_KEY?`, `EMAIL_FROM?`, `EMAIL_OUTBOX_DIR?` (solo dev/test), `GOOGLE_CLIENT_ID?`, `GOOGLE_CLIENT_SECRET?`, `WEB_REVALIDATE_URL?` (webhook de revalidación de la carta; por defecto `${WEB_BASE_URL}/api/revalidate`), `DAILY_RESET_JOB_ENABLED?` (`true` por defecto).
 
 `apps/web/.env.example`: `API_URL` (solo servidor; URL de la API vista desde Next), `API_INTERNAL_SECRET` (solo servidor, el mismo valor), `NEXT_PUBLIC_API_PUBLIC_URL` (imágenes), `NEXT_PUBLIC_SITE_URL`. Desaparecen todas las `NEXT_PUBLIC_SUPABASE_*`. `RESEND_API_KEY`/`EMAIL_FROM` pasan a la API (la web ya no envía emails: las invitaciones están fuera de alcance).
 
@@ -359,6 +407,7 @@ Criterios de aceptación globales:
 - **Disponibilidad y copias**: SQLite + ficheros en el NAS = punto único de fallo. Hace falta copia de seguridad (snapshot del volumen o `sqlite3 .backup` + ficheros) — se documenta en la guía de despliegue.
 - **Exposición a internet**: mitigada con internal key, HTTPS en el proxy inverso, rate limit y CORS limitado a la subida. Rotar `API_INTERNAL_SECRET` exige redeploy de ambos lados.
 - **Rate limit en memoria**: válido para una instancia; si se escala, pasar a un almacén compartido.
+- **Crecimiento de `menu_visits`** (V6): eventos sueltos sin purga; vigilar el tamaño y, si hace falta, agregar por día/hora o purgar los antiguos (`specs/visitas/spec.md` §10).
 - **Huérfanos de subidas**: sin barrido periódico todavía.
 - **Equipo e invitaciones**: fuera de alcance; las tablas y endpoints se crearán en una iteración posterior (el modelo `business_members` ya admite varios usuarios y roles).
 - **Google OAuth**: requiere credenciales del usuario (cliente OAuth con `redirect_uri` `${WEB_BASE_URL}/auth/callback`); sin ellas el botón muestra "no disponible".

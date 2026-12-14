@@ -2,16 +2,15 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "l
 import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { cn } from "@/lib/utils";
 
 export type AlertTone = "error" | "success" | "info" | "warning";
 
 const variants = {
   error: "destructive",
   success: "success",
-  info: "default",
+  info: "info",
   warning: "warning",
-} as const satisfies Record<AlertTone, "destructive" | "success" | "default" | "warning">;
+} as const satisfies Record<AlertTone, "destructive" | "success" | "info" | "warning">;
 
 const icons = {
   error: CircleAlertIcon,
@@ -21,7 +20,7 @@ const icons = {
 } satisfies Record<AlertTone, unknown>;
 
 /**
- * Mensaje de estado sobre el Alert de shadcn. Los errores usan `role="alert"` (se anuncian
+ * Mensaje de estado sobre el Alert de shadcn (fondo suave del tono, «02 · Sistema»). Los errores usan `role="alert"` (se anuncian
  * al aparecer); el resto `role="status"`.
  */
 export function StatusAlert({
@@ -41,7 +40,7 @@ export function StatusAlert({
       <Icon aria-hidden="true" />
       {title ? <AlertTitle className="line-clamp-none">{title}</AlertTitle> : null}
       {children ? (
-        <AlertDescription className={cn(tone === "info" && "text-card-foreground")}>{children}</AlertDescription>
+        <AlertDescription>{children}</AlertDescription>
       ) : null}
     </Alert>
   );

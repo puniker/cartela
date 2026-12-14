@@ -8,7 +8,7 @@ const business = {
   slug: "bar-txoko",
   logo_path: "b1/logo.png",
   location: "Donostia",
-  template_id: "moderna",
+  template_id: "noche",
   primary_color: "#1F4E79",
   default_language: "eu",
   enabled_languages: ["it", "eu", "es", "en"],
@@ -31,7 +31,15 @@ describe("normalizePublicMenu", () => {
           position: 0,
           translations: { es: { name: "Pintxos" }, en: { name: "Pintxos" } },
           dishes: [
-            { id: "d2", position: 2, price: "3.5", image_path: null, translations: { es: { name: "B" } }, allergens: [] },
+            {
+              id: "d2",
+              position: 2,
+              price: "3.5",
+              image_path: null,
+              translations: { es: { name: "B" } },
+              allergens: [],
+              is_available: false,
+            },
             {
               id: "d1",
               position: 0,
@@ -39,6 +47,7 @@ describe("normalizePublicMenu", () => {
               image_path: "b1/d1/foto.webp",
               translations: { es: { name: "Gilda", description: "Anchoa" } },
               allergens: ["fish", "sulphites", "fish"],
+              is_available: true,
             },
           ],
         },
@@ -53,7 +62,7 @@ describe("normalizePublicMenu", () => {
       slug: "bar-txoko",
       logoPath: "b1/logo.png",
       location: "Donostia",
-      templateId: "moderna",
+      templateId: "noche",
       primaryColor: "#1F4E79",
       accentColor: null,
       backgroundColor: null,
@@ -70,8 +79,10 @@ describe("normalizePublicMenu", () => {
       imagePath: "b1/d1/foto.webp",
       translations: { es: { name: "Gilda", description: "Anchoa" } },
       allergens: ["fish", "sulphites"],
+      soldOut: false,
     });
     expect(d2!.price).toBe(3.5);
+    expect(d2!.soldOut).toBe(true);
   });
 
   it("redirect con slug → redirect (en minúsculas); sin slug → not_found", () => {
@@ -80,6 +91,44 @@ describe("normalizePublicMenu", () => {
       redirectSlug: "nuevo-bar",
     });
     expect(normalizePublicMenu({ status: "redirect" })).toEqual({ status: "not_found" });
+  });
+
+  it("unpublished → datos mínimos del negocio en camelCase", () => {
+    expect(
+      normalizePublicMenu({
+        status: "unpublished",
+        business: {
+          id: "b1",
+          name: " Bar Txoko ",
+          logo_path: "logos/b1/logo.webp",
+          primary_color: "#1F4E79",
+          default_language: "eu",
+        },
+      }),
+    ).toEqual({
+      status: "unpublished",
+      business: {
+        id: "b1",
+        name: "Bar Txoko",
+        logoPath: "logos/b1/logo.webp",
+        primaryColor: "#1F4E79",
+        defaultLanguage: "eu",
+      },
+    });
+  });
+
+  it("unpublished: opcionales no válidos → null/es; sin id o nombre → not_found", () => {
+    expect(
+      normalizePublicMenu({
+        status: "unpublished",
+        business: { id: "b1", name: "Bar", logo_path: "", primary_color: null, default_language: "xx" },
+      }),
+    ).toEqual({
+      status: "unpublished",
+      business: { id: "b1", name: "Bar", logoPath: null, primaryColor: "", defaultLanguage: "es" },
+    });
+    expect(normalizePublicMenu({ status: "unpublished", business: { id: "b1" } })).toEqual({ status: "not_found" });
+    expect(normalizePublicMenu({ status: "unpublished" })).toEqual({ status: "not_found" });
   });
 
   it.each([null, undefined, "x", 3, [], { status: "not_found" }, { status: "raro" }, { status: "ok" }])(
@@ -120,6 +169,8 @@ describe("normalizePublicMenu", () => {
     expect(result.menu.categories).toHaveLength(1);
     expect(result.menu.categories[0]!.dishes.map((d) => d.id)).toEqual(["d1"]);
     expect(result.menu.categories[0]!.dishes[0]!.allergens).toEqual([]);
+    // Sin `is_available` (o con un valor que no es `false`): disponible.
+    expect(result.menu.categories[0]!.dishes[0]!.soldOut).toBe(false);
   });
 });
 

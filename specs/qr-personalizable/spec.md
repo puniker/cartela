@@ -35,7 +35,7 @@ export const QR_EYE_FRAME_STYLES = ["square", "rounded", "circle"] as const;    
 export const QR_EYE_DOT_STYLES = ["square", "rounded", "circle"] as const;       // centro de los ojos (3×3)
 export const QR_TITLE_POSITIONS = ["none", "top", "bottom"] as const;
 export const QR_ICON_KINDS = ["none", "logo", "preset"] as const;
-export const QR_ICON_PRESETS = ["cubiertos", "copa", "cafe", "cerveza", "coctel", "carta", "pizza", "gorro-chef", "helado", "cruasan"] as const;
+export const QR_ICON_PRESETS = ["cartela", "cubiertos", "copa", "cafe", "cerveza", "coctel", "carta", "pizza", "gorro-chef", "helado", "cruasan"] as const;
 
 export const QR_TITLE_MAX_LENGTH = 40;
 export const QR_ICON_SIZE_MIN = 0.12;
@@ -63,8 +63,11 @@ export const DEFAULT_QR_DESIGN: QrDesign = {
   version: 1, foreground: "#000000", background: "#FFFFFF",
   module_style: "square", eye_frame_style: "square", eye_dot_style: "square",
   title_text: "", title_position: "none",
-  icon: "none", icon_preset: "cubiertos", icon_size: 0.22,
+  icon: "preset", icon_preset: "cartela", icon_size: 0.22,
 };
+// Rediseño v4: el por defecto lleva el símbolo de Cartela en el centro (ECC H). Antes era
+// `icon: "none", icon_preset: "cubiertos"`; los diseños ya guardados no cambian (cada fila es
+// el documento completo) y `cartela` no necesita migración (la BD no restringe los presets).
 
 export function qrErrorCorrectionLevel(design: Pick<QrDesign, "icon">): "Q" | "H";
 export function relativeLuminance(hex: string): number;          // WCAG 2.x
@@ -124,7 +127,7 @@ Casos de uso `GetQrDesign` y `SaveQrDesign` en `application/use-cases/qr/`, puer
 
 ## 5. Web
 
-- `apps/web/src/lib/qr-design/` (puro, sin `server-only`): `matrix.ts`, `render-svg.ts` (`renderQrSvg`), `icons.ts` (paths SVG de los presets, copiados de lucide con su licencia ISC), `posters.ts` (catálogo y layout en mm de cada plantilla).
+- `apps/web/src/lib/qr-design/` (puro, sin `server-only`): `matrix.ts`, `render-svg.ts` (`renderQrSvg`), `icons.ts` (paths SVG de los presets, copiados de lucide con su licencia ISC; `cartela` es el símbolo de la marca, `public/brand/cartela-symbol.svg`, en la caja de 24 con 2 de margen y **relleno** en el color de los módulos, `qrIconPaint`; los de lucide van con trazo), `posters.ts` (catálogo y layout en mm de cada plantilla).
 - `renderQrSvg({ url, design, logo })` → `{ svg, width, height, ecc }`; `logo: { href: string } | null` (en vista previa la URL pública del fichero; en descargas un `data:` URI para que el SVG sea autocontenido). Título como `<text>` escapado. Determinista.
 - Descargas: `GET /panel/qr/descargar?formato=png|svg|pdf[&plantilla=<id>]` con `requireCurrentBusiness`, diseño guardado (`GET /v1/.../qr-design`), `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Disposition: attachment`.
 - Plantillas (`plantilla`): `solo-qr` (por defecto), `cartel-a4`, `cartel-a5`, `tarjeta-mesa` (A6), `tarjeta-plegable` (A4 apaisado, cara superior girada 180°), `pegatinas` (A4 con 6 pegatinas de 80 × 80 mm y guías de corte). Contenido: logo, nombre, «Carta · Menu · Karta», QR con el diseño, dirección corta. Página siempre blanca (impresión).

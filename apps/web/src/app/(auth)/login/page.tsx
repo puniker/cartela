@@ -7,7 +7,7 @@ import { getCurrentUser, getPostLoginPath } from "@/lib/auth/session";
 import { LOGIN_ERROR_MESSAGES, NOTICE_MESSAGES } from "@/lib/auth/constants";
 import { firstParam, safeNextPath, withNext } from "@/lib/navigation";
 
-import { AuthCard, authLinkClass } from "../_components/auth-card";
+import { AuthFooterLink, AuthScreen, authLinkClass } from "../_components/auth-screen";
 import { Divider } from "../_components/divider";
 import { GoogleButton } from "../_components/google-button";
 import { LoginForm } from "../_components/login-form";
@@ -28,22 +28,18 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const notice = NOTICE_MESSAGES[firstParam(params.aviso) ?? ""];
 
   return (
-    <AuthCard title="Inicia sesión" description="Gestiona la carta de tu local.">
-      {error || notice ? (
-        <div className="flex flex-col gap-3">
-          {error ? <StatusAlert tone="error">{error}</StatusAlert> : null}
-          {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
-        </div>
-      ) : null}
+    <AuthScreen title="Entra en tu panel" description="Gestiona tu carta desde la barra, el móvil o el ordenador.">
+      {error ? <StatusAlert tone="error">{error}</StatusAlert> : null}
+      {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
       <GoogleButton next={next} />
       <Divider label="o con tu email" />
       <LoginForm next={next} />
-      <p className="text-center text-sm text-muted-foreground">
-        ¿Aún no tienes cuenta?{" "}
+      <AuthFooterLink>
+        ¿Aún no tienes cuenta?
         <Link href={withNext("/registro", next)} className={authLinkClass}>
-          Regístrate gratis
+          Crea tu carta gratis
         </Link>
-      </p>
-    </AuthCard>
+      </AuthFooterLink>
+    </AuthScreen>
   );
 }

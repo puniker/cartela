@@ -32,6 +32,12 @@ class MemoryFileStorage implements FileStorage {
     const data = this.files.get(key);
     return data ? { stream: Readable.from(data), size: data.length } : null;
   }
+  async copy(sourceKey: string, targetKey: string) {
+    const data = this.files.get(sourceKey);
+    if (!data) return false;
+    this.files.set(targetKey, data);
+    return true;
+  }
 }
 
 /** Casos de uso con SQLite real y Clock/IdGenerator deterministas (sin HTTP). */

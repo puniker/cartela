@@ -12,14 +12,15 @@ export const PERMISSIONS = [
   "menu:read",
   "menu:write",
   "qr:write",
+  "visits:read",
   "team:manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS = {
-  admin: ["business:read", "business:update", "menu:read", "menu:write", "qr:write", "team:manage"],
-  staff: ["business:read", "menu:read", "menu:write", "qr:write"],
+  admin: ["business:read", "business:update", "menu:read", "menu:write", "qr:write", "visits:read", "team:manage"],
+  staff: ["business:read", "menu:read", "menu:write", "qr:write", "visits:read"],
 } as const satisfies Record<MemberRole, readonly Permission[]>;
 
 export function isMemberRole(value: unknown): value is MemberRole {

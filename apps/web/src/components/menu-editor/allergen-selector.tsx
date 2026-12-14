@@ -1,15 +1,17 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
+
 import { AllergenIcon } from "@/components/allergens/allergen-icon";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { allergenCountLabel } from "@/lib/menu-editor/dish-form";
 import type { AllergenOption } from "@/lib/menu-editor/types";
+import { cn } from "@/lib/utils";
 
 /**
- * Selector de alérgenos (§7.8): cuadrícula de tarjetas con Checkbox, icono de siempre + texto
- * fijo en castellano (tabla `allergens`). Cada Checkbox mantiene `name="allergens"` y
- * `value=<código>`, así que el formulario envía los mismos campos que antes.
+ * Selector de alérgenos («Chip alérgeno» de «02 · Sistema», diseño eVTMn): rejilla de los 14
+ * con icono + texto fijo en castellano (tabla `allergens`). Cada uno es una casilla nativa
+ * (`name="allergens"`, `value=<código>`) dentro de su etiqueta; marcada, borde y icono en
+ * `primary` y una marca de verificación (el estado no depende solo del color).
  */
 export function AllergenSelector({
   id,
@@ -38,42 +40,56 @@ export function AllergenSelector({
     <fieldset
       id={id}
       tabIndex={-1}
-      aria-describedby={`${id}-ayuda ${id}-resumen${error ? ` ${id}-error` : ""}`}
+      aria-describedby={`${id}-resumen${error ? ` ${id}-error` : ""}`}
       aria-invalid={error ? true : undefined}
-      className="flex flex-col gap-3 outline-none"
+      className="flex min-w-0 flex-col gap-3 outline-none"
     >
-      <legend className="sr-only">Alérgenos que contiene</legend>
-      <p id={`${id}-ayuda`} className="text-sm text-muted-foreground">
-        Marca todos los que lleve el plato, aunque sea en poca cantidad o en la salsa.
-      </p>
-      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+      <legend className="sr-only">Alérgenos que lleva el plato</legend>
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
         {options.map((option) => {
           const checked = set.has(option.code);
-          const checkboxId = `${id}-${option.code}`;
+          const inputId = `${id}-${option.code}`;
           return (
-            <Label
+            <label
               key={option.code}
-              htmlFor={checkboxId}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 font-normal hover:bg-accent/50 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent has-[[data-state=checked]]:font-medium"
+              htmlFor={inputId}
+              className={cn(
+                "relative flex min-h-12 cursor-pointer items-center gap-2.5 rounded-md bg-card px-2 py-1.5 transition-colors",
+                "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
+                checked ? "border-2 border-primary px-[7px]" : "border hover:bg-muted",
+              )}
             >
-              <Checkbox
-                id={checkboxId}
+              <input
+                id={inputId}
+                type="checkbox"
                 name="allergens"
                 value={option.code}
                 checked={checked}
-                onCheckedChange={(value) => toggle(option.code, value === true)}
+                onChange={(e) => toggle(option.code, e.target.checked)}
+                className="peer sr-only"
               />
-              <AllergenIcon code={option.code} className="size-5 shrink-0" />
-              <span className="leading-tight">{option.label}</span>
-            </Label>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-full",
+                  checked ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
+                )}
+              >
+                <AllergenIcon code={option.code} className="size-4.5" />
+              </span>
+              <span className={cn("min-w-0 flex-1 text-[15px] leading-tight", checked ? "font-bold text-primary" : "")}>
+                {option.label}
+              </span>
+              {checked ? <CheckIcon aria-hidden="true" className="mr-1 size-4.5 shrink-0 text-primary" /> : null}
+            </label>
           );
         })}
       </div>
-      <p id={`${id}-resumen`} className="text-sm font-medium text-muted-foreground" aria-live="polite">
+      <p id={`${id}-resumen`} className="sr-only" aria-live="polite">
         {allergenCountLabel(count)}
       </p>
       {error ? (
-        <p id={`${id}-error`} className="text-sm font-medium text-destructive">
+        <p id={`${id}-error`} className="text-[13px] font-semibold text-destructive">
           {error}
         </p>
       ) : null}

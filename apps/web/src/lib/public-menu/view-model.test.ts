@@ -16,7 +16,7 @@ const menu: PublicMenu = {
     slug: "bar",
     logoPath: null,
     location: null,
-    templateId: "clasica",
+    templateId: "mantel",
     primaryColor: "#1F4E79",
     accentColor: null,
     backgroundColor: null,
@@ -78,7 +78,7 @@ describe("buildMenuView", () => {
 
   it("precio formateado o 'según mercado' en el idioma de la carta", () => {
     const [croquetas, pulpo] = buildMenuView(menu, "de", catalog).categories[0]!.dishes;
-    expect(croquetas!.price).toBe("9 €");
+    expect(croquetas!.price).toBe("9,00\u00a0€");
     expect(croquetas!.isMarketPrice).toBe(false);
     expect(pulpo!.price).toBe("Tagespreis");
     expect(pulpo!.isMarketPrice).toBe(true);

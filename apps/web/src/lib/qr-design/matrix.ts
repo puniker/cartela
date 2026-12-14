@@ -13,16 +13,6 @@ import QRCode from "qrcode";
  */
 export const QR_QUIET_ZONE = 4;
 
-/**
- * Opciones de `qrcode` para el QR sin diseño (resumen del panel). La zona de silencio es la
- * misma que la del editor.
- */
-export const QR_OPTIONS = {
-  errorCorrectionLevel: "Q",
-  margin: QR_QUIET_ZONE,
-  color: { dark: "#000000", light: "#FFFFFF" },
-} as const;
-
 export type QrMatrix = {
   /** Lado del símbolo en módulos (sin zona de silencio). */
   size: number;

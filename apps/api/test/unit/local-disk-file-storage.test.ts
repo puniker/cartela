@@ -42,6 +42,18 @@ describe("LocalDiskFileStorage", () => {
     expect(await storage.read("logos/a")).toBeNull();
   });
 
+  it("copia a otra clave (creando carpetas) sin tocar el original; false si el origen no existe", async () => {
+    await storage.put("dish-images/a/b/foto.jpg", Buffer.from("foto"));
+    expect(await storage.copy("dish-images/a/b/foto.jpg", "dish-images/a/c/foto-2.jpg")).toBe(true);
+    expect(await storage.exists("dish-images/a/b/foto.jpg")).toBe(true);
+    expect((await storage.read("dish-images/a/c/foto-2.jpg"))?.size).toBe(4);
+    expect(readdirSync(path.join(root, "dish-images/a/c"))).toEqual(["foto-2.jpg"]);
+
+    expect(await storage.copy("dish-images/a/b/no-existe.jpg", "dish-images/a/d/x.jpg")).toBe(false);
+    expect(readdirSync(path.join(root, "dish-images/a"))).toEqual(["b", "c"]);
+    await expect(storage.copy("dish-images/a/b/foto.jpg", "../fuera.jpg")).rejects.toThrow();
+  });
+
   it("rechaza claves que salen de la raíz", async () => {
     await expect(storage.put("../fuera.png", Buffer.from("x"))).rejects.toThrow();
     await expect(storage.exists("logos/../../fuera.png")).rejects.toThrow();

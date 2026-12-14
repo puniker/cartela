@@ -43,6 +43,16 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * Vista previa de Diseño (`/vista-previa`): la única ruta que se puede incrustar, y solo en un
+ * iframe del mismo origen (el panel). Va después de la regla global: si dos reglas fijan la
+ * misma cabecera, gana la última (docs de Next 16, next.config.js `headers`).
+ */
+const previewFrameHeaders = [
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   // Paquete interno del monorepo que exporta TypeScript fuente (sin build propio).
@@ -57,7 +67,11 @@ const nextConfig: NextConfig = {
     dangerouslyAllowLocalIP: apiIsLocal,
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/vista-previa", headers: previewFrameHeaders },
+      { source: "/vista-previa/:path*", headers: previewFrameHeaders },
+    ];
   },
   turbopack: {
     rules: {

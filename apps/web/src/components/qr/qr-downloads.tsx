@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { QR_PNG_SIZE, qrDownloadHref } from "@/lib/qr-design/download";
 import type { QrSaveBlockReason } from "@/lib/qr-design/editor-state";
 import { cn } from "@/lib/utils";
@@ -57,7 +56,7 @@ export function QrDownloadLink({
 }: {
   href: string;
   locked: boolean;
-  variant?: "default" | "outline";
+  variant?: "default" | "outline" | "ghost";
   className?: string;
   children: ReactNode;
 }) {
@@ -75,40 +74,31 @@ export function QrDownloadLink({
   );
 }
 
-/** Card «Descargar el QR» (`plantilla=solo-qr`, ux §5). */
-export function QrDownloads({ gate }: { gate: QrDownloadGate }) {
+/** Tarjeta «Descargar el QR» (Pencil Dl3YS; `plantilla=solo-qr`): PNG y SVG con el diseño guardado. */
+export function QrDownloads({ gate, className }: { gate: QrDownloadGate; className?: string }) {
   return (
-    <Card role="region" aria-labelledby="qr-descargas">
-      <CardHeader>
-        <CardTitle>
-          <h2 id="qr-descargas">Descargar el QR</h2>
-        </CardTitle>
-        <CardDescription>Solo el código, con tu diseño guardado. Para documentos, imprenta o tu diseñador.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {gate.locked ? <QrUnsavedAlert gate={gate} reasonId="qr-guardar-motivo-descargas" /> : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <QrDownloadLink href={qrDownloadHref("png")} locked={gate.locked}>
-            <DownloadIcon aria-hidden="true" />
-            Descargar PNG
-            <span className="font-normal opacity-80">({QR_PNG_SIZE} px)</span>
-          </QrDownloadLink>
-          <QrDownloadLink href={qrDownloadHref("svg")} locked={gate.locked} variant="outline">
-            <DownloadIcon aria-hidden="true" />
-            Descargar SVG
-            <span className="font-normal text-muted-foreground">(vectorial)</span>
-          </QrDownloadLink>
-          <QrDownloadLink href={qrDownloadHref("pdf")} locked={gate.locked} variant="outline">
-            <DownloadIcon aria-hidden="true" />
-            Descargar PDF
-            <span className="font-normal text-muted-foreground">(10 cm de ancho)</span>
-          </QrDownloadLink>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          PNG: imagen de {QR_PNG_SIZE} px de ancho para documentos, mensajes o redes. SVG y PDF: vectoriales, para
-          imprenta; se amplían sin perder calidad. Antes de imprimir muchas copias, prueba el QR con un par de móviles.
-        </p>
-      </CardContent>
-    </Card>
+    <section aria-labelledby="qr-descargas" className={cn("flex flex-col gap-4 rounded-lg border bg-card p-5 sm:p-6", className)}>
+      <div className="flex flex-col gap-1">
+        <h2 id="qr-descargas" className="font-display text-xl leading-tight font-bold">
+          Descargar el QR
+        </h2>
+        <p className="text-sm text-muted-foreground">Para tu web, redes o la imprenta.</p>
+      </div>
+      {gate.locked ? <QrUnsavedAlert gate={gate} reasonId="qr-guardar-motivo-descargas" /> : null}
+      <div className="grid grid-cols-2 gap-3">
+        <QrDownloadLink href={qrDownloadHref("png")} locked={gate.locked} variant="outline">
+          <DownloadIcon aria-hidden="true" />
+          PNG<span className="sr-only"> (imagen de {QR_PNG_SIZE} px)</span>
+        </QrDownloadLink>
+        <QrDownloadLink href={qrDownloadHref("svg")} locked={gate.locked} variant="outline">
+          <DownloadIcon aria-hidden="true" />
+          SVG<span className="sr-only"> (vectorial)</span>
+        </QrDownloadLink>
+      </div>
+      <p className="text-[13px] text-muted-foreground">
+        PNG de {QR_PNG_SIZE} px. SVG para ampliar sin perder calidad. Antes de imprimir muchas copias, prueba el QR con un
+        par de móviles.
+      </p>
+    </section>
   );
 }

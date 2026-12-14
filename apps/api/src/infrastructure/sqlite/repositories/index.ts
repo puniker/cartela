@@ -13,6 +13,7 @@ import { createCategoryRepository, createDishRepository } from "./menu";
 import { createPublicMenuRepository } from "./public-menu";
 import { createQrDesignRepository } from "./qr";
 import { createUploadTicketRepository } from "./uploads";
+import { createMenuVisitRepository } from "./visits";
 
 export function createRepositories(db: Db): Repositories {
   return {
@@ -30,6 +31,7 @@ export function createRepositories(db: Db): Repositories {
     publicMenu: createPublicMenuRepository(db),
     uploadTickets: createUploadTicketRepository(db),
     qrDesigns: createQrDesignRepository(db),
+    menuVisits: createMenuVisitRepository(db),
     health: createHealthRepository(db),
   };
 }

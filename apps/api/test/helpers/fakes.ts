@@ -5,6 +5,7 @@ import type {
   IdGenerator,
   OAuthIdentity,
   OAuthProvider,
+  PublicMenuCache,
 } from "../../src/application/ports";
 import { OAuthExchangeError } from "../../src/application/ports";
 import { Argon2PasswordHasher } from "../../src/infrastructure/crypto/argon2-password-hasher";
@@ -25,6 +26,10 @@ export class TestClock implements Clock {
 
   advance(ms: number): void {
     this.current = new Date(this.current.getTime() + ms);
+  }
+
+  set(instant: Date | string): void {
+    this.current = new Date(instant);
   }
 }
 
@@ -103,5 +108,23 @@ export class FakeOAuthProvider implements OAuthProvider {
     const identity = this.identities.get(params.code);
     if (!identity) throw new OAuthExchangeError("Código desconocido");
     return identity;
+  }
+}
+
+/** Revalidaciones pedidas a la web; `failNext(n)` simula que el webhook falla `n` veces. */
+export class MemoryPublicMenuCache implements PublicMenuCache {
+  readonly calls: string[][] = [];
+  private failures = 0;
+
+  failNext(times: number): void {
+    this.failures = times;
+  }
+
+  async revalidate(businessIds: readonly string[]): Promise<void> {
+    this.calls.push([...businessIds]);
+    if (this.failures > 0) {
+      this.failures -= 1;
+      throw new Error("webhook caído");
+    }
   }
 }

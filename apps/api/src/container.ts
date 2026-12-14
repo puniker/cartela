@@ -12,9 +12,10 @@ import { openDatabase, type SqliteConnection } from "./infrastructure/sqlite/dat
 import { SqliteUnitOfWork } from "./infrastructure/sqlite/unit-of-work";
 import { LocalDiskFileStorage } from "./infrastructure/storage/local-disk-file-storage";
 import { SystemClock, UuidGenerator } from "./infrastructure/system/system";
+import { WebhookPublicMenuCache } from "./infrastructure/web/webhook-public-menu-cache";
 
 export type ContainerOverrides = Partial<
-  Pick<AppContext, "clock" | "ids" | "tokens" | "passwords" | "emails" | "files" | "oauth">
+  Pick<AppContext, "clock" | "ids" | "tokens" | "passwords" | "emails" | "files" | "oauth" | "publicMenuCache">
 > & {
   /** Conexión ya abierta (tests). */
   connection?: SqliteConnection;
@@ -48,6 +49,9 @@ export function createContainer(config: AppConfig, logger: Logger, overrides: Co
     emails,
     files: overrides.files ?? new LocalDiskFileStorage(config.storageDir),
     oauth: overrides.oauth ?? (config.google ? new GoogleOAuthProvider(config.google, clock) : new DisabledOAuthProvider()),
+    publicMenuCache:
+      overrides.publicMenuCache ??
+      new WebhookPublicMenuCache({ url: config.webRevalidateUrl, internalSecret: config.internalSecret }),
     logger,
     settings: {
       webBaseUrl: config.webBaseUrl,

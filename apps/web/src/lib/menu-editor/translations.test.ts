@@ -9,6 +9,7 @@ import {
   missingLanguagesLabel,
   normalizeFormTranslations,
   summarizeTranslations,
+  textTabStatus,
   toFormTranslations,
   validateTranslations,
 } from "./translations";
@@ -119,5 +120,28 @@ describe("missingLanguagesLabel", () => {
   it("singular y plural", () => {
     expect(missingLanguagesLabel(1)).toBe("Falta 1 idioma");
     expect(missingLanguagesLabel(3)).toBe("Faltan 3 idiomas");
+  });
+});
+
+describe("textTabStatus", () => {
+  const fields = ["name", "description"] as const;
+
+  it("gris mientras no hay nombre en castellano", () => {
+    const form = toFormTranslations({});
+    expect(textTabStatus(form, "es", fields, {})).toBe("empty");
+    expect(textTabStatus(form, "fr", fields, {})).toBe("empty");
+  });
+
+  it("verde completo, ámbar incompleto y rojo con error", () => {
+    const form = toFormTranslations({
+      es: { name: "Bacalao", description: "Al pil-pil" },
+      en: { name: "Cod", description: "Pil-pil" },
+      fr: { name: "Morue" },
+    });
+    expect(textTabStatus(form, "es", fields, {})).toBe("complete");
+    expect(textTabStatus(form, "en", fields, {})).toBe("complete");
+    expect(textTabStatus(form, "fr", fields, {})).toBe("incomplete");
+    expect(textTabStatus(form, "de", fields, {})).toBe("incomplete");
+    expect(textTabStatus(form, "en", fields, { "en.name": "Demasiado largo" })).toBe("error");
   });
 });

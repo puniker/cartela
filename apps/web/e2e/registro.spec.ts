@@ -15,7 +15,7 @@ const VALID_EMAIL = "qa-test@example.test";
 test.describe("Registro: validaciones de formulario", () => {
   test("enviar vacío muestra los errores de email, contraseña y privacidad", async ({ page }) => {
     await page.goto("/registro");
-    await page.getByRole("button", { name: "Crear cuenta gratis" }).click();
+    await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
 
     await expect(page.getByText("Escribe un email válido.")).toBeVisible();
     await expect(page.getByText("La contraseña debe tener al menos 8 caracteres.")).toBeVisible();
@@ -33,7 +33,7 @@ test.describe("Registro: validaciones de formulario", () => {
       await page.getByLabel("Email", { exact: true }).fill(email);
       await page.getByLabel("Contraseña", { exact: true }).fill(VALID_PASSWORD);
       await page.getByLabel(/acepto la/i).check();
-      await page.getByRole("button", { name: "Crear cuenta gratis" }).click();
+      await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
 
       await expect(page.getByText("Escribe un email válido.")).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute("aria-invalid", "true");
@@ -48,7 +48,7 @@ test.describe("Registro: validaciones de formulario", () => {
     await page.getByLabel("Email", { exact: true }).fill(VALID_EMAIL);
     await page.getByLabel("Contraseña", { exact: true }).fill("1234567");
     await page.getByLabel(/acepto la/i).check();
-    await page.getByRole("button", { name: "Crear cuenta gratis" }).click();
+    await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
 
     await expect(page.getByText("La contraseña debe tener al menos 8 caracteres.")).toBeVisible();
     await expect(page.getByText("Escribe un email válido.")).toHaveCount(0);
@@ -58,7 +58,7 @@ test.describe("Registro: validaciones de formulario", () => {
     await page.goto("/registro");
     await page.getByLabel("Email", { exact: true }).fill(VALID_EMAIL);
     await page.getByLabel("Contraseña", { exact: true }).fill(VALID_PASSWORD);
-    await page.getByRole("button", { name: "Crear cuenta gratis" }).click();
+    await page.getByRole("button", { name: "Crear cuenta", exact: true }).click();
 
     await expect(
       page.getByText("Debes aceptar la política de privacidad para crear la cuenta."),
@@ -72,9 +72,9 @@ test.describe("Registro: validaciones de formulario", () => {
     await expect(page).toHaveURL(/\/privacidad$/);
   });
 
-  test("el enlace 'Inicia sesión' lleva a /login", async ({ page }) => {
+  test("el enlace 'Entra' lleva a /login", async ({ page }) => {
     await page.goto("/registro");
-    await page.getByRole("link", { name: "Inicia sesión" }).click();
+    await page.getByRole("link", { name: "Entra", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
 });

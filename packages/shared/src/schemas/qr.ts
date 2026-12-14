@@ -18,6 +18,9 @@ import {
 } from "../qr";
 import { primaryColorSchema } from "./businesses";
 
+/** Caracteres de control C0, DEL y C1: no son válidos en XML (el título va en el SVG) ni se ven. */
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
+
 // -----------------------------------------------------------------------------
 // Tipos de respuesta
 // -----------------------------------------------------------------------------
@@ -50,7 +53,8 @@ export const qrDesignSchema = z
       title_text: z
         .string({ error: "invalid_qr_title" })
         .trim()
-        .max(QR_TITLE_MAX_LENGTH, { error: "invalid_qr_title" }),
+        .max(QR_TITLE_MAX_LENGTH, { error: "invalid_qr_title" })
+        .refine((title) => !CONTROL_CHARACTERS.test(title), { error: "invalid_qr_title" }),
       title_position: z.enum(QR_TITLE_POSITIONS, { error: "invalid_qr_design" }),
       icon: z.enum(QR_ICON_KINDS, { error: "invalid_qr_design" }),
       icon_preset: z.enum(QR_ICON_PRESETS, { error: "invalid_qr_design" }),

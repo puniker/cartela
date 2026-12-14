@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 export const qrPanelLinkClass =
   "inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring md:min-h-0";
 
-/** Página de solo admin donde se sube el logo (`specs/diseno-carta/`). */
-export const LOGO_SETTINGS_HREF = "/panel/diseno";
+/** Página de solo admin donde se sube el logo («Datos del local» de Ajustes). */
+export const LOGO_SETTINGS_HREF = "/panel/ajustes";
 
 /**
  * Avisos contextuales (ux §3.5 a) para los códigos indicados, en el orden de `legibility`.
@@ -59,7 +59,7 @@ export function QrIssueAlerts({
                   <>
                     {" "}
                     <Link href={LOGO_SETTINGS_HREF} className={qrPanelLinkClass}>
-                      Ir a Diseño
+                      Ir a Ajustes del local
                     </Link>
                   </>
                 ) : null}

@@ -6,7 +6,7 @@ import { StatusAlert } from "@/components/common/status-alert";
 import { Button } from "@/components/ui/button";
 import { RESET_COOKIE } from "@/lib/cookies";
 
-import { AuthCard } from "../_components/auth-card";
+import { AuthScreen } from "../_components/auth-screen";
 import { ResetForm } from "../_components/reset-form";
 
 export const metadata: Metadata = { title: "Nueva contraseña", robots: { index: false } };
@@ -22,23 +22,23 @@ export default async function ResetPasswordPage() {
 
   if (!hasResetToken) {
     return (
-      <AuthCard title="Crea una contraseña nueva">
+      <AuthScreen title="Elige una contraseña nueva">
         <StatusAlert tone="error">
           El enlace ha caducado o ya se ha usado. Solicita uno nuevo para cambiar tu contraseña.
         </StatusAlert>
         <Button asChild className="w-full">
           <Link href="/recuperar">Solicitar un enlace nuevo</Link>
         </Button>
-      </AuthCard>
+      </AuthScreen>
     );
   }
 
   return (
-    <AuthCard
-      title="Crea una contraseña nueva"
-      description="Elige una contraseña que no uses en otros sitios. Al guardarla se cerrarán tus otras sesiones."
+    <AuthScreen
+      title="Elige una contraseña nueva"
+      description="Al guardarla entrarás directamente y se cerrarán tus otras sesiones."
     >
       <ResetForm />
-    </AuthCard>
+    </AuthScreen>
   );
 }

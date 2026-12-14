@@ -1,4 +1,4 @@
-import type { AppLanguage } from "@cartela/shared/languages";
+import { isAppLanguage, type AppLanguage } from "@cartela/shared/languages";
 import { SLUG_MAX_LENGTH, SLUG_MIN_LENGTH, SLUG_PATTERN } from "@cartela/shared/slug";
 
 import { MENU_AUTO_LANG } from "@/lib/i18n/languages";
@@ -49,4 +49,14 @@ export function decideMenuLanguage(
   });
   if (requested === MENU_AUTO_LANG || requested === lang) return { action: "render", lang };
   return { action: "redirect", lang };
+}
+
+/**
+ * Idioma de la pantalla «Carta no disponible» (carta oculta, plan §6.5): la API no manda los
+ * idiomas activos, así que se usa el de la URL si es uno de los 8 (lo eligió el proxy por la
+ * cookie o el navegador, o el visitante) y, si no (`auto` o desconocido), el del negocio. Sin
+ * redirecciones: son textos fijos de Cartela, no la carta.
+ */
+export function unpublishedMenuLanguage(requested: string, defaultLanguage: AppLanguage): AppLanguage {
+  return isAppLanguage(requested) ? requested : defaultLanguage;
 }

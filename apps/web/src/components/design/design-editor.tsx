@@ -1,112 +1,116 @@
 "use client";
 
-import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import type { AppLanguage } from "@cartela/shared/languages";
+import { useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { StatusAlert } from "@/components/common/status-alert";
-import { ColorPicker } from "@/components/settings/color-picker";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { AutoColorSelect, BrandColorPicker } from "@/components/settings/color-picker";
 import { TemplatePicker } from "@/components/settings/template-picker";
-import { Separator } from "@/components/ui/separator";
 import { getLogoUrl } from "@/lib/api/files";
-import { uploadImage } from "@/lib/api/upload";
 import type { BusinessSummary } from "@/lib/auth/session";
-import { setBusinessLogoAction } from "@/lib/business/actions";
 import {
+  changeSummary,
+  comingSoonBarText,
   designPatch,
   designValuesFrom,
-  isDesignDirty,
   previewSummary,
   TEMPLATE_NAMES,
   type DesignValues,
-  type LogoDraft,
 } from "@/lib/design/draft";
+import type { DesignPreviewDraft } from "@/lib/design/preview-protocol";
 import { NETWORK_ERROR } from "@/lib/errors";
-import { DARK_PAGE, LIGHT_PAGE } from "@/lib/menu-colors";
 import { menuPath } from "@/lib/public-menu/routing";
-import { resolveMenuTemplate } from "@/lib/public-menu/template";
+import { getMenuTemplateGround, isMenuTemplateId, resolveMenuTemplate } from "@/lib/public-menu/template";
 import { getColorPreview } from "@/lib/settings/appearance";
 import { updateBusinessSettingsAction } from "@/lib/settings/actions";
+import { templateNameOf } from "@/lib/settings/template-picker";
 import {
   BACKGROUND_SWATCHES,
   COLOR_SWATCHES,
-  isMenuTemplateId,
   type SettingsColumn,
   type TemplateOption,
 } from "@/lib/settings/validation";
 
-import { DesignPreview, type PreviewTheme } from "./design-preview";
+import { DesignPreview } from "./design-preview";
 import { DesignSaveBar } from "./design-save-bar";
 import { FontPicker } from "./font-picker";
-import { LogoPicker } from "./logo-picker";
-import { OptionalColorPicker } from "./optional-color-picker";
 
 type FieldErrors = Partial<Record<SettingsColumn, string>>;
 
-const subscribe = () => () => {};
-
 const NOTICES = {
-  primary: "Hemos ajustado un poco el tono del color principal en los textos para que se lean bien en el móvil.",
+  primary: "Hemos ajustado un poco el tono en los textos para que se lean bien en el móvil.",
   accent: "Hemos ajustado un poco el tono del acento para que se lea bien sobre el fondo.",
   background: "Hemos aclarado u oscurecido un poco el fondo para que el texto se lea bien.",
+  backgroundToned: "Esta plantilla es oscura: usamos una versión oscura de este color.",
 } as const;
 
+/** `lg` de Tailwind: la columna lateral de la vista previa está visible. */
+const DESKTOP_QUERY = "(min-width: 64rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const mql = window.matchMedia(DESKTOP_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+/** `true` desde `lg`. En el servidor y al hidratar, `false`: el iframe lateral se crea después. */
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false,
+  );
+}
+
 /**
- * Editor de Diseño (specs/diseno-carta/spec.md §9): la página entera es un borrador (plantilla,
- * colores, tipografía y logo) con vista previa en vivo y un único «Guardar diseño».
- * Guardado: 1) `PATCH` con lo cambiado (server action, revalida la carta); 2) logo (subida con
- * ticket + `setBusinessLogoAction`, que también revalida). Si falla el 1 no se sigue.
+ * Editor de «Diseño de la carta» (Pencil S1V8xA y o5u4c; spec rediseno-v4 D5–D7): la página es
+ * un borrador (plantilla, color del local, acento, fondo y letra de los títulos) con vista previa
+ * en vivo y una barra «Publicar diseño». Publicar = `PATCH` con lo cambiado (server action, que
+ * revalida la carta pública). El logo se cambia en Ajustes del local.
+ *
+ * Las plantillas «Próximamente» se pueden mirar (`viewing`): la vista previa muestra un aviso y la
+ * barra ofrece volver; el borrador no cambia.
  */
 export function DesignEditor({
   business,
   templates,
 }: {
   business: BusinessSummary;
-  /** Catálogo de plantillas o `null` si no se ha podido cargar (§9.10). */
+  /** Catálogo de plantillas o `null` si no se ha podido cargar. */
   templates: TemplateOption[] | null;
 }) {
   const includeTemplate = templates !== null;
   const [saved, setSaved] = useState<DesignValues>(() => designValuesFrom(business));
-  const [savedLogoPath, setSavedLogoPath] = useState(business.logo_path);
   const [draft, setDraft] = useState<DesignValues>(saved);
-  const [logo, setLogo] = useState<LogoDraft>({ kind: "keep" });
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [lang, setLang] = useState<AppLanguage>(business.default_language);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   // Cambia al descartar: vuelve a montar los bloques (limpia textos a medias y errores locales).
   const [resetKey, setResetKey] = useState(0);
   const [pending, startTransition] = useTransition();
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  // Solo una vista previa con iframe a la vez: la lateral en `lg`; en móvil, la de la hoja (al abrirla).
+  const isDesktop = useIsDesktop();
 
-  // Tema de la vista previa: el del panel hasta que se elige otro («Claro» hasta montar).
-  const { resolvedTheme } = useTheme();
-  const mounted = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-  const panelTheme: PreviewTheme = mounted && resolvedTheme === "dark" ? "dark" : "light";
-  const [chosenTheme, setChosenTheme] = useState<PreviewTheme | null>(null);
-  const previewTheme = chosenTheme ?? panelTheme;
-
-  // La URL `blob:` del logo nuevo se revoca al cambiar de borrador o al salir.
-  const blobUrl = logo.kind === "new" ? logo.url : null;
-  useEffect(
-    () => () => {
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
-    },
-    [blobUrl],
-  );
-
+  // Plantilla con la que se pinta la vista previa: la del borrador si la web la sabe pintar.
   const template = includeTemplate && isMenuTemplateId(draft.template) ? draft.template : resolveMenuTemplate(saved.template);
-  const templateName = templates?.find((t) => t.id === template)?.name ?? TEMPLATE_NAMES[template];
-  const preview = useMemo(
+  const nameOf = (id: string) =>
+    templates?.some((t) => t.id === id) ? templateNameOf(templates, id) : isMenuTemplateId(id) ? TEMPLATE_NAMES[id] : id;
+  const templateName = nameOf(template);
+  const draftName = nameOf(draft.template);
+  const savedName = nameOf(saved.template);
+  const viewingName = viewing ? nameOf(viewing) : null;
+
+  const colorPreview = useMemo(
     () => getColorPreview(draft.primary, template, { accent: draft.accent, background: draft.background }),
     [draft.primary, draft.accent, draft.background, template],
   );
-  const savedLogoUrl = getLogoUrl(savedLogoPath);
-  const logoUrl = logo.kind === "new" ? logo.url : logo.kind === "remove" ? null : savedLogoUrl;
-  const dirty = isDesignDirty(draft, saved, logo, { includeTemplate });
+  const ground = getMenuTemplateGround(template);
+  const logoUrl = getLogoUrl(business.logo_path);
+  const summary = changeSummary(draft, saved, { includeTemplate });
 
   function update(values: Partial<DesignValues>) {
     setDraft((current) => ({ ...current, ...values }));
@@ -120,211 +124,231 @@ export function DesignEditor({
 
   function discard() {
     setDraft(saved);
-    setLogo({ kind: "keep" });
     setFieldErrors({});
     setGeneralError(null);
     setResetKey((k) => k + 1);
-    // «Descartar cambios» desaparece: el foco va al estado («Todo guardado.»).
+    // «Descartar» desaparece: el foco va al estado de la barra.
     statusRef.current?.focus();
+  }
+
+  function stopViewing() {
+    setViewing(null);
+    // «Volver a…» desaparece: el foco va a la plantilla del borrador.
+    galleryRef.current?.querySelector<HTMLInputElement>('input[name="plantilla"]:checked')?.focus();
   }
 
   function save() {
     const patch = designPatch(draft, saved, { includeTemplate });
-    const logoChange = logo;
+    if (Object.keys(patch).length === 0) return;
     setGeneralError(null);
     setFieldErrors({});
 
     startTransition(async () => {
-      let patched = false;
       try {
-        if (Object.keys(patch).length > 0) {
-          const result = await updateBusinessSettingsAction(business.id, patch);
-          if (!result.ok) {
-            fail(result.error, result.fieldErrors ?? {});
-            return;
-          }
-          // Lo guardado pasa a ser el borrador, con los valores normalizados por la API.
-          const next = designValuesFrom(result.data.business);
-          setSaved(next);
-          setDraft(next);
-          patched = true;
+        const result = await updateBusinessSettingsAction(business.id, patch);
+        if (!result.ok) {
+          fail(result.error, result.fieldErrors ?? {});
+          return;
         }
-
-        if (logoChange.kind !== "keep") {
-          let path: string | null = null;
-          let outcome: { ok: true } | { ok: false; error: string };
-          if (logoChange.kind === "new") {
-            const upload = await uploadImage({ businessId: business.id, kind: "logo" }, logoChange.file);
-            if (upload.ok) path = upload.path;
-            outcome = upload.ok ? await setBusinessLogoAction(business.id, upload.path) : upload;
-          } else {
-            outcome = await setBusinessLogoAction(business.id, null);
-          }
-          if (!outcome.ok) {
-            // El resto queda guardado; el logo sigue en el borrador.
-            fail(patched ? `Hemos guardado el diseño, pero no el logo. ${outcome.error}` : outcome.error);
-            return;
-          }
-          setSavedLogoPath(path);
-          setLogo({ kind: "keep" });
-        }
-
-        toast.success("Diseño guardado.");
-        // «Guardar diseño» queda desactivado (sin cambios): el foco va al estado («Todo guardado.»).
+        // Lo guardado pasa a ser el borrador, con los valores normalizados por la API.
+        const next = designValuesFrom(result.data.business);
+        setSaved(next);
+        setDraft(next);
+        toast.success("Diseño publicado. Tus clientes ya lo ven.");
+        // «Publicar diseño» queda desactivado: el foco va al estado de la barra.
         statusRef.current?.focus();
       } catch {
-        fail(patched ? `Hemos guardado el diseño, pero no el logo. ${NETWORK_ERROR}` : NETWORK_ERROR);
+        fail(NETWORK_ERROR);
       }
     });
   }
 
-  const summary = previewSummary({
-    templateName,
-    primary: draft.primary,
-    accent: draft.accent,
-    background: draft.background,
-    font: draft.font,
-    theme: previewTheme,
-    hasLogo: logoUrl !== null,
-  });
-
+  // Lo único que sale hacia la vista previa (iframe): el diseño del borrador.
+  const previewDraft = useMemo<DesignPreviewDraft>(
+    () => ({
+      template,
+      primary: draft.primary,
+      accent: draft.accent,
+      background: draft.background,
+      font: draft.font,
+      logoUrl,
+    }),
+    [template, draft.primary, draft.accent, draft.background, draft.font, logoUrl],
+  );
   const previewProps = {
-    theme: previewTheme,
-    onThemeChange: setChosenTheme,
-    template,
-    colors: preview.colors,
-    font: draft.font,
-    name: business.name,
-    location: business.location,
-    logoUrl,
-    summary,
-    menuUrl: menuPath(business.slug),
+    draft: previewDraft,
+    summary: previewSummary({
+      templateName,
+      primary: draft.primary,
+      accent: draft.accent,
+      background: draft.background,
+      font: draft.font,
+      hasLogo: logoUrl !== null,
+    }),
+    menuUrl: menuPath(business.slug, lang),
+    languages: business.enabled_languages,
+    lang,
+    onLangChange: setLang,
+    comingSoonName: viewingName,
   };
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <fieldset key={resetKey} disabled={pending} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
-          <SettingsSection
-            id="diseno-plantilla"
-            title="Plantilla"
-            description="La estructura de la carta. Puedes cambiarla cuando quieras; tus platos no cambian."
-          >
-            {templates ? (
-              <TemplatePicker
-                templates={templates}
-                value={draft.template}
-                onChange={(id) => update({ template: id })}
-                colors={preview.colors}
-                font={draft.font}
-                businessName={business.name}
-                logoUrl={logoUrl}
-                error={fieldErrors.template_id}
-                hideLegend
-              />
-            ) : (
-              <StatusAlert tone="error">
-                No hemos podido cargar las plantillas. Recarga la página para cambiar de plantilla; el resto del diseño sí
-                se puede guardar.
-              </StatusAlert>
-            )}
-          </SettingsSection>
+    <div className="flex flex-col">
+      <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_minmax(22rem,460px)]">
+        <fieldset key={resetKey} disabled={pending} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+          <legend className="sr-only">Diseño de la carta</legend>
 
-          <SettingsSection
-            id="diseno-colores"
-            title="Colores"
-            description="Los colores de tu local en la carta. Siempre ajustamos lo justo para que todo se lea bien."
+          <DesignCard id="diseno-plantilla" title="Plantilla" description="Cada una tiene su forma. Tu carta y tus platos no cambian.">
+            <div ref={galleryRef}>
+              {templates ? (
+                <TemplatePicker
+                  templates={templates}
+                  value={draft.template}
+                  savedId={saved.template}
+                  viewing={viewing}
+                  onChange={(id) => {
+                    setViewing(null);
+                    update({ template: id });
+                  }}
+                  onView={(id) => setViewing((current) => (current === id ? null : id))}
+                  colors={{ primary: draft.primary, accent: draft.accent, background: draft.background }}
+                  font={draft.font}
+                  businessName={business.name}
+                  logoUrl={logoUrl}
+                  error={fieldErrors.template_id}
+                />
+              ) : (
+                <StatusAlert tone="error">
+                  No hemos podido cargar las plantillas. Recarga la página para cambiar de plantilla; el color y la letra sí
+                  se pueden publicar.
+                </StatusAlert>
+              )}
+            </div>
+          </DesignCard>
+
+          <DesignCard
+            id="diseno-color"
+            title="Color del local"
+            description="Se usa en títulos, botones y detalles. Lo ajustamos para que siempre se lea bien."
           >
-            <ColorPicker
-              idPrefix="diseno-principal"
-              legend="Color principal"
-              description="Botones, la categoría activa y los detalles de la plantilla."
+            <BrandColorPicker
+              idPrefix="diseno-color"
+              labelledBy="diseno-color-titulo"
+              describedBy="diseno-color-descripcion"
               swatches={COLOR_SWATCHES}
               value={draft.primary}
               onChange={(hex) => update({ primary: hex })}
               error={fieldErrors.primary_color}
-              notice={preview.primaryAdjusted ? NOTICES.primary : null}
+              notice={colorPreview.primaryAdjusted ? NOTICES.primary : null}
             />
-            <Separator />
-            <OptionalColorPicker
-              idPrefix="diseno-acento"
-              legend="Color de acento"
-              description="Precios, subrayados y adornos de los títulos. En automático, el mismo que el principal."
-              swatches={COLOR_SWATCHES}
-              value={draft.accent}
-              onChange={(hex) => update({ accent: hex })}
-              auto={{
-                ariaLabel: "Automático (el color principal)",
-                color: draft.primary,
-                dot: { style: { backgroundColor: draft.primary } },
-              }}
-              error={fieldErrors.accent_color}
-              notice={preview.accentAdjusted ? NOTICES.accent : null}
-            />
-            <Separator />
-            <OptionalColorPicker
-              idPrefix="diseno-fondo"
-              legend="Color de fondo"
-              description={
-                draft.background
-                  ? "El fondo de la carta. En automático, blanco en modo claro y casi negro en modo oscuro. En modo oscuro usamos una versión oscura de este color para que la carta siga siendo oscura."
-                  : "El fondo de la carta. En automático, blanco en modo claro y casi negro en modo oscuro."
-              }
-              swatches={BACKGROUND_SWATCHES}
-              value={draft.background}
-              onChange={(hex) => update({ background: hex })}
-              auto={{
-                ariaLabel: "Automático (blanco o negro según el tema)",
-                color: panelTheme === "dark" ? DARK_PAGE : LIGHT_PAGE,
-                dot: { className: "bg-background ring-1 ring-input" },
-              }}
-              error={fieldErrors.background_color}
-              notice={preview.backgroundAdjusted ? NOTICES.background : null}
-            />
-          </SettingsSection>
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
+              <AutoColorSelect
+                idPrefix="diseno-acento"
+                label="Color de acento"
+                help="Automático: sale del color del local."
+                swatches={COLOR_SWATCHES}
+                value={draft.accent}
+                autoColor={draft.primary}
+                onChange={(hex) => update({ accent: hex })}
+                error={fieldErrors.accent_color}
+                notice={colorPreview.accentAdjusted ? NOTICES.accent : null}
+              />
+              <AutoColorSelect
+                idPrefix="diseno-fondo"
+                label="Color de fondo"
+                help={`Automático: el fondo de la plantilla${ground.tone === "dark" ? " (oscuro)" : ""}.`}
+                swatches={BACKGROUND_SWATCHES}
+                value={draft.background}
+                autoColor={ground.background}
+                onChange={(hex) => update({ background: hex })}
+                error={fieldErrors.background_color}
+                notice={
+                  colorPreview.backgroundToned
+                    ? NOTICES.backgroundToned
+                    : colorPreview.backgroundAdjusted
+                      ? NOTICES.background
+                      : null
+                }
+              />
+            </div>
+          </DesignCard>
 
-          <SettingsSection
-            id="diseno-tipografia"
-            title="Tipografía"
-            description="La letra del nombre del local, las categorías y los platos."
+          <DesignCard
+            id="diseno-letra"
+            title="Letra de los títulos"
+            description="Nombre del local, categorías y platos. El resto se queda en una letra muy legible."
           >
             <FontPicker
               value={draft.font}
               onChange={(font) => update({ font })}
               template={template}
               templateName={templateName}
-              labelledBy="diseno-tipografia-titulo"
+              labelledBy="diseno-letra-titulo"
               error={fieldErrors.font_family}
             />
-          </SettingsSection>
+          </DesignCard>
 
-          <SettingsSection
-            id="diseno-logo"
-            title="Logo"
-            description="Aparece en la cabecera de la carta y en la hoja del QR."
-          >
-            <LogoPicker savedUrl={savedLogoUrl} value={logo} onChange={setLogo} />
-          </SettingsSection>
+          {generalError ? <StatusAlert tone="error">{generalError}</StatusAlert> : null}
         </fieldset>
 
-        {generalError ? <StatusAlert tone="error">{generalError}</StatusAlert> : null}
-
-        <DesignSaveBar
-          dirty={dirty}
-          pending={pending}
-          onSave={save}
-          onDiscard={discard}
-          statusRef={statusRef}
-          preview={<DesignPreview idPrefix="diseno-vista-hoja" className="mx-auto max-w-sm" {...previewProps} />}
-        />
+        <aside
+          aria-label="Vista previa de la carta"
+          className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100svh-3rem)] lg:overflow-y-auto"
+        >
+          <DesignPreview placement="aside" active={isDesktop} {...previewProps} />
+        </aside>
       </div>
 
-      <aside
-        aria-label="Vista previa de la carta"
-        className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
-      >
-        <DesignPreview idPrefix="diseno-vista-lateral" {...previewProps} />
-      </aside>
+      <DesignSaveBar
+        summary={summary}
+        pending={pending}
+        onSave={save}
+        onDiscard={discard}
+        statusRef={statusRef}
+        desktop={isDesktop}
+        comingSoon={
+          viewing && viewingName
+            ? {
+                text: comingSoonBarText(viewingName, savedName),
+                backName: draftName,
+                viewingName,
+                onBack: stopViewing,
+              }
+            : null
+        }
+        previewTitle={viewingName ? `Vista previa: ${viewingName}` : "Vista previa en vivo"}
+        // Desde `lg`, sin iframe (y la hoja se cierra): una sola vista previa cargada.
+        preview={(close) => (
+          <DesignPreview placement="sheet" active={!isDesktop} onEscape={close} showHeading={false} {...previewProps} />
+        )}
+      />
     </div>
+  );
+}
+
+/** Tarjeta de Diseño (Pencil: blanca, radio 20, padding 24, título Bricolage 20). */
+function DesignCard({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={`${id}-titulo`} className="flex min-w-0 flex-col gap-4 rounded-[20px] border bg-card p-5 sm:p-6">
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-titulo`} className="font-display text-xl leading-tight font-bold">
+          {title}
+        </h2>
+        <p id={`${id}-descripcion`} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      </div>
+      {children}
+    </section>
   );
 }

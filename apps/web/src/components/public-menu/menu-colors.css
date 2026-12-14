@@ -1,23 +1,29 @@
 /*
- * Color y tipografía del negocio en la carta y en la vista previa del panel.
- * `menuColorStyle` (src/lib/menu-colors.ts) inyecta en `style` las variables de los dos temas
- * (`--menu-primary` y `--menu-primary-dark`, etc.). Aquí se eligen las del tema activo en
- * variables `--pm-*`, que son las que usan los componentes (`bg-(--pm-primary)`...).
- * Hace falta este paso intermedio porque `style` gana a cualquier regla de la hoja.
+ * Color y tipografía del negocio en la carta, en la vista previa y en las miniaturas del panel
+ * (specs/plantillas-carta-v2/spec.md §4.3).
  *
- * Tema activo: `.dark` en <html> (carta y panel) o, solo en la vista previa del panel,
- * `data-theme-scope="light|dark"` en un contenedor, que manda sobre `.dark`. Por eso el bloque
- * oscuro usa `:where(.dark)` (no suma especificidad) y el ámbito claro le gana.
+ * `menuColorStyle` (src/lib/menu-colors.ts) inyecta en `style` UN juego de variables
+ * (`--menu-primary`, `--menu-bg`...), ya derivado con la paleta fija de la plantilla. Aquí se
+ * pasan a las variables `--pm-*` que usan los componentes (`bg-(--pm-primary)`...) y se
+ * sustituyen los tokens de shadcn de fondo y texto. Hace falta este paso intermedio porque
+ * `style` gana a cualquier regla de la hoja.
  *
- * Acento: `--menu-accent-text(-dark)` solo se inyecta si el negocio ha elegido acento; si no,
- * `--pm-accent-text` vale lo mismo que `--pm-primary-text` (comportamiento de siempre).
+ * La carta no sigue el tema del dispositivo: la raíz lleva `data-theme-scope="light|dark"` con
+ * el tono de la página (globals.css le da los tokens de ese tono: warning, destructive, input...).
+ * El selector `[data-menu-colors][data-theme-scope]` (especificidad 0,2,0) gana a
+ * `[data-theme-scope]` de globals.css (0,1,0), declarado en el mismo elemento o heredado.
+ *
+ * Valores con AA calculados en menu-colors.ts: texto >= 7:1 con la página; texto secundario y
+ * anillo de foco >= 4.5:1 con página, card y muted.
+ *
+ * Acento: `--menu-accent-text` solo se inyecta si el negocio ha elegido acento; si no,
+ * `--pm-accent-text` vale lo mismo que `--pm-primary-text`.
  *
  * Placa del logo (`.pm-logo-plate`): fondo blanco con padding y esquinas cuando la página es
- * oscura (tema oscuro, o fondo oscuro elegido en el tema claro: `data-menu-tone="dark"`), para
- * que se vean los logos oscuros. En página clara no cambia nada (padding y radio 0).
+ * oscura (`data-theme-scope="dark"`), para que se vean los logos oscuros. En página clara no
+ * cambia nada (padding y radio 0).
  */
-[data-menu-colors],
-[data-theme-scope="light"] [data-menu-colors] {
+[data-menu-colors][data-theme-scope] {
   --pm-primary: var(--menu-primary);
   --pm-on-primary: var(--menu-on-primary);
   --pm-primary-text: var(--menu-primary-text);
@@ -26,42 +32,7 @@
   --pm-accent-text: var(--menu-accent-text, var(--menu-primary-text));
   --pm-logo-plate: transparent;
   --pm-logo-plate-on: 0;
-}
 
-:where(.dark) [data-menu-colors],
-[data-theme-scope="dark"] [data-menu-colors] {
-  --pm-primary: var(--menu-primary-dark);
-  --pm-on-primary: var(--menu-on-primary-dark);
-  --pm-primary-text: var(--menu-primary-text-dark);
-  --pm-primary-soft: var(--menu-primary-soft-dark);
-  --pm-primary-border: var(--menu-primary-border-dark);
-  --pm-accent-text: var(--menu-accent-text-dark, var(--menu-primary-text-dark));
-  --pm-logo-plate: white;
-  --pm-logo-plate-on: 1;
-}
-
-/* Página oscura también en el tema claro (fondo oscuro elegido). En el oscuro ya lo es. */
-[data-menu-colors][data-menu-tone="dark"] {
-  --pm-logo-plate: white;
-  --pm-logo-plate-on: 1;
-}
-
-.pm-logo-plate {
-  background-color: var(--pm-logo-plate);
-  padding: calc(var(--pm-logo-plate-on) * var(--pm-logo-plate-pad, 0.375rem));
-  border-radius: calc(var(--pm-logo-plate-on) * var(--pm-logo-plate-radius, var(--radius)));
-}
-
-/*
- * Fondo personalizado (`data-menu-bg`, solo si el negocio lo ha elegido): sustituye en la raíz
- * de la carta los tokens de shadcn que se usan dentro (página, tarjetas, muted, textos, bordes,
- * hover del selector de idioma y anillo de foco). Valores con AA calculados en menu-colors.ts:
- * texto >= 7:1 con la página; texto secundario y anillo de foco >= 4.5:1 con página, card y muted.
- * El resto de tokens (warning, destructive...) siguen el tono de la página: con
- * `data-menu-tone="dark"` toman los valores del tema oscuro (globals.css).
- */
-[data-menu-colors][data-menu-bg],
-[data-theme-scope="light"] [data-menu-colors][data-menu-bg] {
   --background: var(--menu-bg);
   --foreground: var(--menu-fg);
   --card: var(--menu-card);
@@ -76,35 +47,35 @@
   --ring: var(--menu-muted-fg);
 }
 
-:where(.dark) [data-menu-colors][data-menu-bg],
-[data-theme-scope="dark"] [data-menu-colors][data-menu-bg] {
-  --background: var(--menu-bg-dark);
-  --foreground: var(--menu-fg-dark);
-  --card: var(--menu-card-dark);
-  --card-foreground: var(--menu-fg-dark);
-  --popover: var(--menu-card-dark);
-  --popover-foreground: var(--menu-fg-dark);
-  --muted: var(--menu-muted-dark);
-  --muted-foreground: var(--menu-muted-fg-dark);
-  --accent: var(--menu-muted-dark);
-  --accent-foreground: var(--menu-fg-dark);
-  --border: var(--menu-border-dark);
-  --ring: var(--menu-muted-fg-dark);
+[data-menu-colors][data-theme-scope="dark"] {
+  --pm-logo-plate: white;
+  --pm-logo-plate-on: 1;
+}
+
+.pm-logo-plate {
+  background-color: var(--pm-logo-plate);
+  padding: calc(var(--pm-logo-plate-on) * var(--pm-logo-plate-pad, 0.375rem));
+  border-radius: calc(var(--pm-logo-plate-on) * var(--pm-logo-plate-radius, var(--radius)));
 }
 
 /*
- * Tipografía de los títulos (nombre del local, títulos de categoría y nombre del plato).
- * `data-menu-font` lleva siempre la tipografía efectiva (la elegida o la de la plantilla:
- * `resolveMenuFont`). Las variables de next/font están en <html> (root layout); las pilas
- * repiten las de `font-serif`/`font-sans`/`font-rounded` de globals.css porque `@theme inline`
- * no expone `--font-*` como variables CSS.
+ * Tipografía de los títulos (nombre del local, títulos de categoría y nombre del plato), spec
+ * rediseno-v4 D7. `data-menu-font` lleva siempre la tipografía efectiva (la elegida o la de la
+ * plantilla: `resolveMenuFont`):
+ * - `serif` (Clásica) → Fraunces;
+ * - `rounded` (Redondeada) → Nunito;
+ * - `sans` (Moderna) → la display de la plantilla, `--pm-font-display` en su raíz (Noche: Big
+ *   Shoulders); si no la define (Mantel y Mañana), Hanken Grotesk en negrita: es la del cuerpo y
+ *   ya está descargada. Bricolage Grotesque (con su eje `opsz`) costaría unos 75 KB más.
+ * Las variables de next/font están en <html> (root layout, con `preload: false`: solo se
+ * descarga la fuente que se pinta). El cuerpo es siempre Hanken Grotesk (`font-sans`).
  */
 [data-menu-font="serif"] {
-  --pm-font-heading: var(--font-lora), ui-serif, Georgia, serif;
+  --pm-font-heading: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
 [data-menu-font="sans"] {
-  --pm-font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --pm-font-heading: var(--pm-font-display, var(--font-hanken-grotesk)), ui-sans-serif, system-ui, sans-serif;
 }
 
 [data-menu-font="rounded"] {

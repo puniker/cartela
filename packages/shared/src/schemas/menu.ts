@@ -25,6 +25,11 @@ export type Dish = {
   /** Clave completa: `dish-images/{business_id}/{dish_id}/…`. */
   image_path: string | null;
   is_available: boolean;
+  /**
+   * ISO-8601 UTC: desde cuándo está agotado. `null` si está disponible. La fija la API al pasar
+   * `is_available` a `false` y la quita al volver a `true` (y el reinicio diario).
+   */
+  sold_out_at: string | null;
   translations: DishTranslations;
   /** Sin duplicados, en el orden oficial. */
   allergen_codes: AllergenCode[];
@@ -33,7 +38,7 @@ export type Dish = {
 /** `GET /v1/businesses/:businessId/menu`: ordenados por `position, created_at, id`. */
 export type BusinessMenuResponse = { categories: Category[]; dishes: Dish[] };
 
-/** `POST …/categories` y `POST …/dishes` (201). */
+/** `POST …/categories` y `POST …/dishes` (201). `POST …/dishes/:dishId/duplicate` devuelve el `Dish` nuevo. */
 export type CreatedResponse = { id: string };
 
 // -----------------------------------------------------------------------------

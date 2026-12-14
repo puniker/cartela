@@ -1,16 +1,23 @@
-import type {
-  CreatedResponse,
-  Dish as DishDto,
-  createDishRequestSchema,
-  updateDishRequestSchema,
+import {
+  imageContentTypeForKey,
+  type CreatedResponse,
+  type Dish as DishDto,
+  type createDishRequestSchema,
+  type updateDishRequestSchema,
 } from "@cartela/shared";
 import type { z } from "zod";
 
 import { AuthorizationPolicy } from "../../../domain/authorization";
 import { DomainError } from "../../../domain/errors";
-import { isSameIdSet, nextPosition, type DishChanges } from "../../../domain/menu";
+import {
+  availabilityChange,
+  copyDishTranslations,
+  isSameIdSet,
+  nextPosition,
+  type DishChanges,
+} from "../../../domain/menu";
 import { eurosToCents } from "../../../domain/price";
-import { isDishImageKeyOf } from "../../../domain/storage-keys";
+import { buildStorageKey, isDishImageKeyOf } from "../../../domain/storage-keys";
 import { assertDishTranslations } from "../../../domain/translations";
 import type { AppContext, TenantContext } from "../../context";
 import { toDishDto } from "../../mappers";
@@ -37,7 +44,7 @@ export async function getDish(ctx: AppContext, tenant: TenantContext, dishId: st
   return ctx.uow.run((repos) => loadDish(repos, tenant.businessId, dishId));
 }
 
-/** `POST …/dishes`: la categoría debe ser del negocio; va al final de ella. */
+/** `POST …/dishes`: la categoría debe ser del negocio; va al final de ella. Agotado → `sold_out_at = now`. */
 export async function createDish(
   ctx: AppContext,
   tenant: TenantContext,
@@ -58,7 +65,7 @@ export async function createDish(
       position: nextPosition(await repos.dishes.maxPosition(businessId, input.category_id)),
       priceCents: eurosToCents(input.price),
       imagePath: null,
-      isAvailable: input.is_available ?? true,
+      ...availabilityChange(null, input.is_available ?? true, now),
       translations,
       allergenCodes: input.allergen_codes,
       createdAt: now,
@@ -68,7 +75,10 @@ export async function createDish(
   });
 }
 
-/** `PATCH …/dishes/:dishId`: al cambiar de categoría va al final de la nueva. */
+/**
+ * `PATCH …/dishes/:dishId`: al cambiar de categoría va al final de la nueva. Al pasar a agotado
+ * se anota `sold_out_at = now` y al volver a disponible se quita.
+ */
 export async function updateDish(
   ctx: AppContext,
   tenant: TenantContext,
@@ -87,7 +97,9 @@ export async function updateDish(
     const changes: DishChanges = {};
     if (translations !== undefined) changes.translations = translations;
     if (input.price !== undefined) changes.priceCents = eurosToCents(input.price);
-    if (input.is_available !== undefined) changes.isAvailable = input.is_available;
+    if (input.is_available !== undefined && input.is_available !== current.isAvailable) {
+      Object.assign(changes, availabilityChange(current, input.is_available, now));
+    }
 
     if (input.category_id !== undefined && input.category_id !== current.categoryId) {
       if (!(await repos.categories.findById(businessId, input.category_id))) throw categoryNotFound();
@@ -137,6 +149,75 @@ export async function setDishImage(
 
   await deleteFilesQuietly(ctx, [previous]);
   return dish;
+}
+
+/** Bytes de la parte aleatoria del nombre de la foto copiada (como en las subidas). */
+const COPIED_IMAGE_RANDOM_BYTES = 6;
+
+/**
+ * `POST …/dishes/:dishId/duplicate`: copia el plato justo detrás del original (desplaza los
+ * siguientes de su categoría) con las mismas traducciones («(copia)» en el nombre en
+ * castellano), precio, alérgenos, disponibilidad (y hora de agotado) y categoría. La foto se
+ * copia a la carpeta del plato nuevo ANTES de la transacción (E/S fuera de ella); si la
+ * transacción falla, se borra la copia. Si el fichero original ya no existe, la copia va sin foto.
+ */
+export async function duplicateDish(ctx: AppContext, tenant: TenantContext, dishId: string): Promise<DishDto> {
+  AuthorizationPolicy.assert(tenant.role, "menu:write");
+  const { businessId } = tenant;
+  const now = ctx.clock.now();
+  const nowIso = now.toISOString();
+
+  const source = await ctx.uow.run((repos) => repos.dishes.findById(businessId, dishId));
+  if (!source) throw dishNotFound();
+
+  const id = ctx.ids.uuid();
+  const imagePath = await copyDishImage(ctx, source.imagePath, { businessId, dishId: id, now });
+
+  try {
+    return await ctx.uow.run(async (repos) => {
+      const original = await repos.dishes.findById(businessId, dishId);
+      if (!original) throw dishNotFound();
+      await repos.dishes.shiftPositionsAfter(businessId, original.categoryId, original.position, nowIso);
+      await repos.dishes.insert(businessId, {
+        id,
+        businessId,
+        categoryId: original.categoryId,
+        position: original.position + 1,
+        priceCents: original.priceCents,
+        imagePath,
+        isAvailable: original.isAvailable,
+        soldOutAt: original.isAvailable ? null : (original.soldOutAt ?? nowIso),
+        translations: copyDishTranslations(original.translations),
+        allergenCodes: original.allergenCodes,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      return loadDish(repos, businessId, id);
+    });
+  } catch (error) {
+    await deleteFilesQuietly(ctx, [imagePath]);
+    throw error;
+  }
+}
+
+/** Copia la foto del original a `dish-images/{businessId}/{dishId}/…` del plato nuevo. */
+async function copyDishImage(
+  ctx: AppContext,
+  sourceKey: string | null,
+  target: { businessId: string; dishId: string; now: Date },
+): Promise<string | null> {
+  if (sourceKey === null) return null;
+  const contentType = imageContentTypeForKey(sourceKey);
+  if (contentType === null) return null;
+  const key = buildStorageKey(
+    { kind: "dish_image", businessId: target.businessId, dishId: target.dishId },
+    contentType,
+    target.now,
+    ctx.tokens.generate(COPIED_IMAGE_RANDOM_BYTES),
+  );
+  if (await ctx.files.copy(sourceKey, key)) return key;
+  ctx.logger.warn({ key: sourceKey }, "La foto del plato a duplicar no existe; la copia va sin foto");
+  return null;
 }
 
 /** `DELETE …/dishes/:dishId`: borra el plato y, después, su foto. */

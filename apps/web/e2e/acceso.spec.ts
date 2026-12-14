@@ -5,21 +5,32 @@ import { expect, test } from "@playwright/test";
  * `/login?next=<ruta original>`. No se crea ninguna cuenta ni se inicia sesión.
  */
 
-const PROTECTED_PATHS = ["/panel", "/panel/carta", "/panel/equipo", "/onboarding"];
+const PROTECTED_PATHS = [
+  "/panel",
+  "/panel/carta",
+  "/panel/carta/idiomas",
+  "/panel/equipo",
+  "/panel/mas",
+  "/panel/visitas",
+  "/panel/qr",
+  "/panel/diseno",
+  "/panel/ajustes",
+  "/onboarding",
+];
 
 test.describe("Acceso sin sesión", () => {
   for (const path of PROTECTED_PATHS) {
     test(`${path} redirige a /login conservando next=${path}`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === path);
-      await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Entra en tu panel" })).toBeVisible();
     });
   }
 
   test("/login?next=https://evil.com carga la página y no sale del sitio", async ({ page, baseURL }) => {
     const response = await page.goto("/login?next=https://evil.com");
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Entra en tu panel" })).toBeVisible();
 
     const current = new URL(page.url());
     expect(current.origin).toBe(new URL(baseURL ?? "http://localhost:3000").origin);

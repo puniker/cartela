@@ -1,10 +1,16 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { loadState } from "./helpers/state";
+
 /**
- * Carta pública (`/c/[slug]`, contrato §3.4 y §4).
+ * Carta pública (`/c/[slug]`, contrato §3.4 y §4). La carta publicada con es + en es la del
+ * negocio «rico» que siembra `global-setup.ts` (no hace falta configurar nada).
  */
 
 const ALL_LANGUAGES = ["es", "eu", "ca", "gl", "en", "fr", "de", "it"] as const;
+
+/** Slug del negocio sembrado con 2 idiomas activos (es, en), publicado. Se lee al ejecutar el test. */
+const richSlug = () => loadState().businesses.rico.slug;
 
 test.describe("Carta pública", () => {
   test("un slug inexistente responde 404 con texto de 'no existe'", async ({ page }) => {
@@ -15,13 +21,14 @@ test.describe("Carta pública", () => {
 });
 
 /**
- * Selector de idiomas (spec rediseño shadcn, "Idiomas activos de la carta").
- * Necesita una carta PUBLICADA con al menos dos idiomas activos: se indica con
- * `E2E_MENU_SLUG=<slug>`. Sin esa variable, se salta (los E2E no crean datos).
+ * Selector de idiomas: píldora «ES ⌄» que abre la hoja «Idioma de la carta» (spec rediseno-v4,
+ * diseño gl1GR; shared/language-sheet.tsx). Usa la carta publicada con es + en.
  */
 test.describe("Carta pública: selector de idiomas", () => {
-  const slug = process.env.E2E_MENU_SLUG;
-  test.skip(!slug, "Define E2E_MENU_SLUG con el slug de una carta publicada con 2+ idiomas activos");
+  let slug = "";
+  test.beforeEach(() => {
+    slug = richSlug();
+  });
 
   /** Texto VISIBLE de un enlace (excluye `sr-only` y lo oculto por CSS). */
   async function visibleText(link: Locator): Promise<string> {
@@ -50,14 +57,26 @@ test.describe("Carta pública: selector de idiomas", () => {
     });
   }
 
-  test("fila de banderas: aria-current, 44 px, nombre accesible y navegación", async ({ page }) => {
+  test("hoja de idiomas: se abre con la píldora, aria-current, 44 px, nombre accesible, Escape y navegación", async ({ page }) => {
     const response = await page.goto(`/c/${slug}/es`);
-    expect(response?.status(), `E2E_MENU_SLUG=${slug} debe ser una carta publicada`).toBe(200);
+    expect(response?.status(), `/c/${slug}/es debe ser una carta publicada`).toBe(200);
     await expect(page).toHaveURL(new RegExp(`/c/${slug}/es$`));
 
     const links = page.locator("a[data-menu-lang]");
     const count = await links.count();
-    test.skip(count < 2, "La carta solo tiene un idioma activo: la fila no se muestra");
+    test.skip(count < 2, "La carta solo tiene un idioma activo: no hay selector");
+
+    // La píldora abre la hoja (diálogo modal) y el foco va a su título; Escape la cierra.
+    const pill = page.locator('a[href="#idiomas"]').first();
+    const sheet = page.getByRole("dialog", { name: "Idioma de la carta" });
+    await pill.click();
+    await expect(sheet).toBeVisible();
+    await expect(page.locator("#idiomas-titulo")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(pill).toBeFocused();
+    await pill.click();
+    await expect(sheet).toBeVisible();
 
     // aria-current solo en el idioma actual.
     await expect(page.locator('a[data-menu-lang][aria-current="true"]')).toHaveCount(1);
@@ -95,7 +114,7 @@ test.describe("Carta pública: selector de idiomas", () => {
 
   test("un idioma no activo en la URL redirige a un idioma activo", async ({ page }) => {
     const response = await page.goto(`/c/${slug}/es`);
-    expect(response?.status(), `E2E_MENU_SLUG=${slug} debe ser una carta publicada`).toBe(200);
+    expect(response?.status(), `/c/${slug}/es debe ser una carta publicada`).toBe(200);
     const active = await page.locator("a[data-menu-lang]").evaluateAll((as) =>
       as.map((a) => a.getAttribute("data-menu-lang") ?? ""),
     );

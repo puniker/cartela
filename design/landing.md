@@ -1,124 +1,52 @@
-# Landing (`/`) — estructura y textos definitivos
+# Landing (`/`) — estructura y contenido
 
-Versión 2 (13-11-2026): estilo shadcn/ui neutral, claro y oscuro (tokens en [`sistema-visual.md`](sistema-visual.md)). Implementación: `src/app/page.tsx` y `src/components/marketing/*`.
+Versión 4 (12-12-2026): landing del rediseño Cartela v4, implementada. Sustituye a la versión 2 (shadcn neutral, claro y oscuro, con `ThemeToggle`), derogada.
 
-Público: dueños y encargados de bares y restaurantes independientes en España, muchas veces mirando desde el móvil entre servicios. Objetivo único: que se registren (`/registro`). Secundario: que quien ya tiene cuenta entre (`/login`).
+- **Diseño (manda):** `design/rediseno/export/03-landing-y-legal/` (Pencil, página «03 · Landing y legal»: `Q8YWqT` escritorio, `jTiFT` móvil, `Rc2og` plantilla legal). Medidas en su `screens.html`. Imágenes: [`rediseno/assets-web.md`](rediseno/assets-web.md).
+- **Implementación (fuente de verdad de los textos):** `src/app/page.tsx` y `src/components/marketing/*`. Este documento resume estructura y reglas; si un texto cambia, se cambia en el componente.
+- Tokens, tipografías y componentes: [`sistema-visual.md`](sistema-visual.md).
 
-Reglas de contenido:
-- Nunca prometer ni mencionar como función: tickets, facturas, cobros, pagos, pedidos ni reservas.
-- "Gratis" se refiere al plan gratuito actual; no se anuncian precios ni planes futuros.
-- Tuteo, frases cortas, vocabulario de barra ("se ha acabado", "la caja", "la barra").
-- `PRODUCT_NAME` = "Cartela" (provisional, ver [`sistema-visual.md`](sistema-visual.md) §8.3).
+## Reglas de contenido
 
-Rendimiento: página estática (SSG), sin imágenes de stock. El "móvil" del hero se construye con HTML/CSS (una mini carta) en lugar de una foto: pesa menos y se ve nítido. Iconos de Lucide. El único JS de cliente es el `ThemeToggle` de la cabecera.
+- Público: dueños y encargados de bares y restaurantes independientes, a menudo desde el móvil entre servicios. Objetivo: que se registren (`/registro`); secundario: que entre quien ya tiene cuenta (`/login`).
+- **Todo es gratis.** No se anuncian precios, planes ni «Pro». Lo que aún no existe solo aparece con «Próximamente» (`ComingSoonBadge`).
+- Nunca prometer ni mencionar como función: tickets, facturas, cobros, pagos, pedidos ni reservas. La sección del TPV deja claro que la caja y la comanda siguen en el TPV del local.
+- Tuteo, frases cortas, vocabulario de barra.
+- `PRODUCT_NAME` = «Cartela» (provisional).
 
----
+## Rendimiento y técnica
+
+- Página estática. Solo tema claro: no hay selector de tema.
+- Imágenes WebP de `public/images/rediseno/` (foto de la terraza y maquetas de móvil de Mantel, Noche y Mañana) con `next/image`.
+- JS de cliente solo en el menú móvil (`mobile-menu.tsx`) y en las pestañas de idioma del plato de muestra (`sample-dish-tabs.tsx`). Las preguntas frecuentes usan `<details>`/`<summary>` (sin JS).
+- Enlaces de la landing en `components/marketing/links.ts`. «Ver una carta de ejemplo» lleva a `/#plantillas` mientras no exista una carta pública de demostración.
 
 ## Metadatos
 
-- `<title>`: Cartela — Carta digital en varios idiomas para tu bar
-- `meta description`: Crea gratis la carta digital de tu bar o restaurante. Tus clientes la leen en su idioma escaneando un QR, con los alérgenos claros. Cámbiala desde el móvil al momento.
-- `og:title` = title; `og:description` = description; `lang="es"`.
+- `<title>`: «Cartela — Tu carta digital en el móvil de cada cliente y en su idioma» (absoluto, sin la plantilla del layout).
+- `description`: «Crea gratis la carta digital de tu bar o restaurante. Tus clientes escanean el QR y la leen en su idioma, con los 14 alérgenos claros. Cámbiala desde el móvil al momento.»
+- Open Graph `website`, `es_ES`, canónica `/`.
 
----
+## Secciones (en orden)
 
-## 0. Cabecera (sticky, alto 64, fondo `background` translúcido con desenfoque y borde inferior)
+| # | Sección (`id`) | Contenido |
+|---|---|---|
+| 0 | Cabecera (`site-header.tsx`) | «Saltar al contenido», logotipo (enlace a `/`), enlaces de sección (Cómo funciona, Plantillas, Idiomas y alérgenos, Preguntas) desde escritorio, «Entrar» → `/login` y «Crear mi carta gratis» → `/registro`. En móvil, menú lateral con las secciones y el CTA. |
+| 1 | Hero | Etiqueta «8 idiomas · 14 alérgenos · sin apps». H1 «Tu carta, en el móvil de cada cliente y en su idioma.» Subtítulo sobre el QR y quitar platos agotados desde la barra. Botones «Crear mi carta gratis» (primario, `lg`) y «Ver una carta de ejemplo» (secundario). Garantías: Gratis · Sin instalar nada · Lista en 10 minutos. Visual (desde 1024 px a la derecha; en móvil debajo): foto de la terraza con el móvil de la carta Mantel y el aviso flotante «Agotado» maquetado con componentes. |
+| 2 | Cómo funciona (`como-funciona`) | «De la libreta al QR en una tarde». Tres pasos: Escribe tu carta · Tradúcela · Pon el QR en las mesas (el último con acento amarillo). |
+| 3 | Idiomas (`idiomas`) | «Un plato, ocho idiomas». El mismo plato de muestra (bacalao al pil-pil, 18,50 €) en ES, EN, FR y EU con pestañas, con su alérgeno traducido. Si un plato no está traducido se ve en castellano. |
+| 4 | Alérgenos | Bloque oscuro (`bg-foreground`): «Los 14 de la UE, con icono y texto. Siempre.» y la rejilla de los 14 con sus iconos. Los alérgenos vienen traducidos y revisados; nadie los traduce a mano ni con una máquina. |
+| 5 | Convive con tu TPV | «Solo la carta. Lo demás, como siempre.» Lista de lo que hace (carta por QR en 8 idiomas, agotados al momento, carteles del QR) y, en gris con icono de «menos», lo que no hace: «La caja y la comanda: siguen en tu TPV, sin cambios». |
+| 6 | Plantillas (`plantillas`) | «Una carta que se parece a tu local». Tres móviles (Mantel para restaurantes y casas de comidas, Noche para coctelerías y bares de copas, Mañana para cafeterías, brunch y zumerías). Tres columnas desde 1024 px; por debajo, carrusel horizontal enfocable. |
+| 7 | Gratis | **«Todo esto, gratis»** — «Sin letra pequeña y sin instalar nada. Creas la cuenta y empiezas.» Ocho tarjetas: Carta sin límite, 8 idiomas, 14 alérgenos, Agotados al momento, 3 plantillas y tu color, QR personalizable, Carteles para imprimir y **Visitas a tu carta con «Próximamente»**. Nota: «Más plantillas, próximamente.» |
+| 8 | Preguntas (`preguntas`) | «Lo que nos preguntan en la barra». Cinco preguntas en acordeón nativo (la primera abierta): instalar algo, quién traduce, reimprimir el QR al cambiar precios, usarlo desde el móvil en servicio y si funciona con el TPV. **Redactadas por el equipo, pendientes de revisión.** |
+| 9 | Llamada final | Banda `primary`: «Esta tarde puedes tener tu carta en el móvil de tus clientes.» (móvil: «…tu carta lista.»), «Gratis y sin instalar nada.» y botón amarillo (`accent`) «Crear mi carta gratis». |
+| 10 | Pie (`site-footer.tsx`) | Logotipo y frase de producto; columnas Producto (Cómo funciona, Plantillas, Ver carta de ejemplo), Legal (Aviso legal, Privacidad, Cookies) y Ayuda (Preguntas y email de contacto si existe). En móvil, solo logotipo y enlaces legales. |
 
-- Enlace "Saltar al contenido" (visible al recibir el foco).
-- Izquierda: logo (símbolo + "Cartela", enlace a `/`).
-- Centro, desde `md`: enlaces "Cómo funciona" (`/#como-funciona`) y "Preguntas frecuentes" (`/#preguntas`).
-- Derecha: `ThemeToggle` (Claro/Oscuro/Sistema), botón `ghost` **"Ya tengo cuenta"** → `/login` y, desde `sm`, botón primario **"Crear mi carta gratis"** → `/registro`. En móvil el CTA principal está en el hero, a la vista sin hacer scroll.
-- "Ya tengo cuenta" aparece **solo en la cabecera**: es el único enlace con ese nombre en la página (lo exige el e2e `e2e/landing.spec.ts`).
+Las páginas legales (`app/(legal)/`) usan la plantilla «Legal» del diseño (`Rc2og`) con la misma cabecera y pie.
 
-## 1. Hero
+## Pendiente
 
-Layout: móvil, una columna (texto → botones → mini móvil); escritorio (≥ 1024), dos columnas con el móvil a la derecha. Fondo `background`.
-
-- Etiqueta superior (`Badge` `outline`, píldora, con un punto `success`): **Para bares y restaurantes**
-- H1 (`text-4xl` móvil / `text-6xl` escritorio, semibold, `text-balance`):
-  **Tu carta, en el idioma de cada cliente.**
-- Subtítulo (`text-lg`, `muted-foreground`, máx. `max-w-xl`):
-  Crea la carta digital de tu local en unos minutos. Tus clientes escanean el QR y la leen en su idioma, con los alérgenos bien claros. Y tú la cambias desde el móvil cuando quieras.
-- Botón primario (`size="lg"`, ancho completo en móvil, con flecha): **Crear mi carta gratis** → `/registro`
-- Botón secundario (`outline`, `size="lg"`): **Ver cómo funciona** → `/#como-funciona`
-- Microcopy bajo los botones (`text-sm`, `muted-foreground`, checks en `success`):
-  Gratis · Sin tarjeta · Tus clientes no instalan nada
-- Visual: marco de móvil en `muted` con una mini carta (cabecera "Bar Txoko", idioma "English", chips de categoría y dos platos con alérgenos). `aria-hidden="true"` y `role="presentation"`; el contenido real lo cuenta el texto.
-
-## 2. Beneficios
-
-Título de sección (`text-2xl` móvil / `text-4xl` escritorio, centrado):
-**Todo lo que necesita la carta de un bar. Nada más.**
-
-Rejilla de `Card` de shadcn: 1 columna móvil, 2 tablet, 3 escritorio. Cada tarjeta: icono en un cuadro de 40 con borde y fondo `muted`, título `text-base` semibold, texto `CardDescription`.
-
-1. **icono `languages`** — **En ocho idiomas, sin reimprimir**
-   Castellano, euskara, català, galego, English, français, Deutsch e italiano. El turista elige su idioma en el móvil y tú no vuelves a imprimir cartas.
-2. **icono `wheat`** (o el icono propio `gluten`) — **Alérgenos claros y correctos**
-   Marca en cada plato cuáles de los 14 alérgenos oficiales lleva. Se muestran con icono y nombre, ya traducidos a todos los idiomas.
-3. **icono `toggle-right`** — **¿Se ha acabado? Un toque**
-   Quita un plato de la carta desde el móvil en un segundo y vuelve a ponerlo cuando quieras. El cambio se ve al momento.
-4. **icono `monitor-check`** — **Con tu caja de siempre**
-   Funciona con cualquier TPV porque no se mete en él. No cambias de caja ni de forma de facturar: esto es solo tu carta.
-5. **icono `timer`** — **Alta en minutos y gratis**
-   Pon el nombre de tu local, añade tus platos y descarga tu QR. Sin instalar nada y sin pedirte la tarjeta.
-
-Tarjeta complementaria al final de la rejilla (borde discontinuo, fondo `muted/40`, icono `users`):
-**Tu equipo también puede.** Invita a tus camareros para que marquen lo que se acaba. Tú decides quién entra.
-
-## 3. Cómo funciona (`id="como-funciona"`)
-
-Fondo `muted/40` con bordes arriba y abajo. Título: **Tu carta digital en tres pasos**
-
-Lista ordenada (`<ol>`), 1 columna móvil / 3 columnas escritorio. Número en círculo de 40 (borde, fondo `background`, Geist Mono), título `text-base` semibold, texto `muted-foreground`.
-
-1. **Crea tu cuenta**
-   Con tu email o con tu cuenta de Google. Escribe el nombre del local y, si quieres, sube el logo.
-2. **Añade tu carta**
-   Categorías, platos, precios, fotos y alérgenos. Escríbela en castellano y añade las traducciones que quieras, cuando quieras.
-3. **Pon el QR en las mesas**
-   Descárgalo o imprímelo y colócalo en las mesas o en la barra. Tus clientes lo escanean con la cámara del móvil y ven la carta al instante.
-
-Botón primario centrado bajo los pasos: **Empezar ahora, es gratis** → `/registro`
-
-## 4. Preguntas frecuentes
-
-Sección `id="preguntas"`. Título: **Preguntas frecuentes**. Acordeón con `<details>/<summary>` sin JS, con el estilo del Accordion de shadcn (cada `summary` de 56 de alto como mínimo, chevron a la derecha). Una columna, máx. `max-w-3xl`.
-
-- **¿Tengo que cambiar de TPV o de forma de facturar?**
-  No. Cartela solo muestra tu carta. Sigues cobrando y facturando con tu caja de siempre, como hasta ahora.
-- **¿Mis clientes tienen que instalar algo?**
-  No. Escanean el QR con la cámara del móvil y la carta se abre en el navegador, en su idioma.
-- **¿Quién traduce la carta?**
-  Tú escribes los textos en castellano y añades las traducciones de cada plato desde el panel. Los nombres de los alérgenos ya vienen traducidos a los ocho idiomas.
-- **¿Cuánto cuesta?**
-  Crear tu carta, traducirla, marcar alérgenos y descargar el QR es gratis.
-- **¿Y si cambio algo de la carta, tengo que imprimir otro QR?**
-  No. El QR siempre lleva a tu carta, y lo que cambies se ve al momento.
-
-## 5. Llamada final
-
-Bloque centrado con borde, radio `2xl` y fondo `muted/40` (no hay color de marca: sigue el tema).
-
-- Título (`text-3xl`/`text-4xl`, semibold): **Tu carta digital, lista hoy.**
-- Texto (`text-lg`, `muted-foreground`): Crea tu cuenta, añade tus platos y pon el QR en las mesas.
-- Botón primario (`size="lg"`): **Crear mi carta gratis** → `/registro`
-- Botón `ghost`: **¿Ya tienes cuenta? Entra** → `/login`
-
-## 6. Pie
-
-Borde superior, `text-sm`, `muted-foreground`.
-
-- Fila 1: símbolo + "Cartela" · "Carta digital para la hostelería independiente."
-- Fila 2 (`<nav aria-label="Legal">`, enlaces de 44 de alto en móvil y 36 desde `md`): **Aviso legal** → `/aviso-legal` · **Privacidad** → `/privacidad` · **Cookies** → `/cookies`
-- Fila 3: © 2026 Cartela. Servidores en la Unión Europea.
-
----
-
-## Notas de implementación
-
-- Todos los CTA a `/registro` y `/login` son `<a>` (`next/link`), no botones.
-- Pendiente: con sesión activa, sustituir "Ya tengo cuenta" por **"Ir a mi panel"** → `/panel` (hoy la landing es estática y no lo hace).
-- Anchos: contenido máx. 1120 px; textos largos máx. 38 rem.
-- Animaciones: ninguna obligatoria. Si se añade aparición al hacer scroll, desactivarla con `prefers-reduced-motion`.
-- La mini carta del hero (`menu-preview.tsx`) es una maqueta propia con tokens, no los componentes reales de la carta.
+- Revisión de las preguntas frecuentes (§8).
+- Carta pública de demostración para «Ver una carta de ejemplo».
+- Email de contacto en el pie (depende de los datos del titular en `legal.ts`).

@@ -1,4 +1,5 @@
 import { isAllergenCode } from "@cartela/shared/allergens";
+import { APP_LANGUAGES } from "@cartela/shared/languages";
 
 import { sortAllergenCodes } from "@/components/allergens/allergen-codes";
 import { toTranslations } from "@/lib/i18n/translations";
@@ -14,6 +15,7 @@ export type DishRow = {
   price: number | string | null;
   image_path: string | null;
   is_available: boolean;
+  sold_out_at?: string | null;
   translations: unknown;
   allergen_codes?: readonly string[] | null;
 };
@@ -37,6 +39,7 @@ export function mapDishRow(row: DishRow): EditorDish {
     price: toPrice(row.price),
     imagePath: row.image_path,
     isAvailable: row.is_available,
+    soldOutAt: row.is_available ? null : (row.sold_out_at ?? null),
     translations: toTranslations(row.translations),
     allergens: sortAllergenCodes(row.allergen_codes ?? []),
   };
@@ -65,8 +68,12 @@ export function mapAllergenOptions(rows: readonly AllergenRow[]): AllergenOption
     .sort(byPosition)
     .filter((row) => isAllergenCode(row.code))
     .map((row) => {
-      const texts = row.texts && typeof row.texts === "object" ? (row.texts as Record<string, unknown>) : {};
-      const es = typeof texts.es === "string" && texts.es.trim() ? texts.es : row.code;
-      return { code: row.code as AllergenOption["code"], label: es };
+      const raw = row.texts && typeof row.texts === "object" ? (row.texts as Record<string, unknown>) : {};
+      const texts: AllergenOption["texts"] = {};
+      for (const lang of APP_LANGUAGES) {
+        const text = raw[lang];
+        if (typeof text === "string" && text.trim()) texts[lang] = text;
+      }
+      return { code: row.code as AllergenOption["code"], label: texts.es ?? row.code, texts };
     });
 }

@@ -12,6 +12,8 @@ export type EditorDish = {
   price: number | null;
   imagePath: string | null;
   isAvailable: boolean;
+  /** ISO-8601 UTC: desde cuándo está agotado (`null` si está disponible o no se sabe). */
+  soldOutAt: string | null;
   translations: Translations;
   allergens: AllergenCode[];
 };
@@ -25,8 +27,11 @@ export type EditorCategory = {
   dishes: EditorDish[];
 };
 
-/** Opción del selector de alérgenos: texto fijo en castellano de la tabla `allergens`. */
-export type AllergenOption = { code: AllergenCode; label: string };
+/**
+ * Opción del selector de alérgenos: texto fijo en castellano de la tabla `allergens` (`label`)
+ * y sus textos oficiales en los 8 idiomas (`texts`, para la vista previa del plato).
+ */
+export type AllergenOption = { code: AllergenCode; label: string; texts: Partial<Record<AppLanguage, string>> };
 
 /** Datos comunes que necesita cualquier pantalla del editor. */
 export type EditorContext = {

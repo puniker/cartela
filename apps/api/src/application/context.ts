@@ -8,6 +8,7 @@ import type {
   Logger,
   OAuthProvider,
   PasswordHasher,
+  PublicMenuCache,
   TokenGenerator,
   UnitOfWork,
 } from "./ports";
@@ -31,6 +32,8 @@ export type AppContext = {
   emails: EmailSender;
   files: FileStorage;
   oauth: OAuthProvider;
+  /** Revalidación de la carta pública en la web (webhook). */
+  publicMenuCache: PublicMenuCache;
   logger: Logger;
   settings: AppSettings;
 };

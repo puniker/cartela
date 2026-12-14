@@ -4,6 +4,16 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Switch as SwitchPrimitive } from "radix-ui"
 
+/*
+ * «Interruptor» de «02 · Sistema» (Cartela v4): 52 × 32 px, pomo blanco de 26 px. Encendido en
+ * `success` (disponible), apagado en `control-off`. `size="sm"` (40 × 24) solo para listas densas
+ * en escritorio.
+ *
+ * Área táctil de 44 px en móvil: el botón mide 44 px de alto (52 × 44; 44 × 44 en `sm`) y la pista
+ * visible se dibuja en `::before`, centrada, con su tamaño de diseño. Un margen negativo compensa
+ * la diferencia para que el interruptor ocupe en la maqueta lo mismo que la pista. Desde 768 px
+ * la caja vuelve al tamaño de la pista. El anillo de foco va en la pista (`::before`).
+ */
 function Switch({
   className,
   size = "default",
@@ -16,7 +26,14 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch inline-flex relative after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 md:after:hidden shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input dark:data-[state=unchecked]:bg-input/80",
+        "peer group/switch relative inline-flex shrink-0 cursor-pointer items-center outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        // Pista
+        "before:absolute before:top-1/2 before:left-1/2 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:transition-colors data-[state=checked]:before:bg-success data-[state=unchecked]:before:bg-control-off",
+        "focus-visible:before:ring-[3px] focus-visible:before:ring-ring focus-visible:before:ring-offset-2",
+        // 52 × 32 (caja de 52 × 44 en móvil)
+        "data-[size=default]:-my-1.5 data-[size=default]:h-11 data-[size=default]:w-13 data-[size=default]:px-[3px] data-[size=default]:before:h-8 data-[size=default]:before:w-13 md:data-[size=default]:my-0 md:data-[size=default]:h-8",
+        // 40 × 24 (caja de 44 × 44 en móvil)
+        "data-[size=sm]:-mx-0.5 data-[size=sm]:-my-2.5 data-[size=sm]:size-11 data-[size=sm]:px-[5px] data-[size=sm]:before:h-6 data-[size=sm]:before:w-10 md:data-[size=sm]:m-0 md:data-[size=sm]:h-6 md:data-[size=sm]:w-10 md:data-[size=sm]:px-[3px]",
         className
       )}
       {...props}
@@ -24,7 +41,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground"
+          "pointer-events-none relative block rounded-full bg-white shadow-thumb ring-0 transition-transform group-data-[size=default]/switch:size-6.5 group-data-[size=sm]/switch:size-4.5 data-[state=unchecked]:translate-x-0 group-data-[size=default]/switch:data-[state=checked]:translate-x-5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-4"
         )}
       />
     </SwitchPrimitive.Root>

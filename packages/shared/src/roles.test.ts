@@ -7,11 +7,12 @@ describe("can() (matriz del plan §4)", () => {
     for (const permission of PERMISSIONS) expect(can("admin", permission)).toBe(true);
   });
 
-  it("staff: ver negocio y carta, editar carta y QR; nunca ajustes ni equipo", () => {
+  it("staff: ver negocio, carta y visitas, editar carta y QR; nunca ajustes ni equipo", () => {
     expect(can("staff", "business:read")).toBe(true);
     expect(can("staff", "menu:read")).toBe(true);
     expect(can("staff", "menu:write")).toBe(true);
     expect(can("staff", "qr:write")).toBe(true);
+    expect(can("staff", "visits:read")).toBe(true);
     expect(can("staff", "business:update")).toBe(false);
     expect(can("staff", "team:manage")).toBe(false);
   });

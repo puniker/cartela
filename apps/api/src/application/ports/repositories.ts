@@ -4,6 +4,7 @@ import type { Authority, AuthProviderName, AuthToken, AuthTokenPurpose, OAuthSta
 import type { Business, BusinessChanges, MembershipWithBusiness } from "../../domain/business";
 import type { Category, CategoryChanges, Dish, DishChanges } from "../../domain/menu";
 import type { SlugLookup } from "../../domain/slug-policy";
+import type { DateRange, MenuVisit } from "../../domain/visits";
 
 /**
  * Repositorios (puertos de salida). Regla de tenant (plan §5): todo método sobre datos de
@@ -57,6 +58,16 @@ export interface BusinessRepository {
   /** Lanza `slug_taken` si el slug ya existe (carrera con otro alta). */
   insert(business: Business): Promise<void>;
   update(businessId: string, changes: BusinessChanges, at: string): Promise<Business | null>;
+  /**
+   * Tarea programada (consulta GLOBAL, solo ids): negocios con el reinicio diario activado y
+   * sin aplicar todavía en `day` (`last_daily_reset_on` nulo o anterior).
+   */
+  listDueForDailyReset(day: string): Promise<string[]>;
+  /**
+   * Reserva el reinicio de `day` para el negocio (atómico: activado y pendiente → anota `day`).
+   * `false` si ya estaba aplicado o se ha desactivado entretanto. No cambia `updated_at`.
+   */
+  claimDailyReset(businessId: string, day: string): Promise<boolean>;
 }
 
 export interface MembershipRepository {
@@ -105,21 +116,29 @@ export interface DishRepository {
   delete(businessId: string, dishId: string): Promise<boolean>;
   listIdsInCategory(businessId: string, categoryId: string): Promise<string[]>;
   setPositions(businessId: string, categoryId: string, orderedIds: readonly string[], at: string): Promise<void>;
+  /** Suma 1 a la posición de los platos de la categoría que están por detrás de `position`. */
+  shiftPositionsAfter(businessId: string, categoryId: string, position: number, at: string): Promise<void>;
+  /**
+   * Reinicio diario: vuelve a poner disponibles los platos agotados antes de `soldOutBefore`
+   * (o sin hora). Devuelve cuántos han cambiado.
+   */
+  restoreSoldOut(businessId: string, soldOutBefore: string, at: string): Promise<number>;
   replaceAllergens(businessId: string, dishId: string, codes: readonly AllergenCode[]): Promise<void>;
 }
 
 export type PublicMenuData = {
   categories: Category[];
-  /** Solo disponibles y de categorías visibles, con sus alérgenos. */
+  /** Los de categorías visibles (también los agotados), con sus alérgenos. */
   dishes: Dish[];
 };
 
 /** Lecturas de la carta pública (sin sesión). */
 export interface PublicMenuRepository {
-  findPublishedBusinessBySlug(slug: string): Promise<Business | null>;
+  /** Negocio con ese slug actual, esté publicado o no (lo decide el caso de uso). */
+  findBusinessBySlug(slug: string): Promise<Business | null>;
   /** Slug actual del negocio PUBLICADO al que redirige un slug antiguo. */
   findPublishedRedirectSlug(oldSlug: string): Promise<string | null>;
-  /** Categorías visibles y platos disponibles del negocio, ordenados. */
+  /** Categorías visibles y todos sus platos (disponibles y agotados), ordenados. */
   findVisibleMenu(businessId: string): Promise<PublicMenuData>;
 }
 
@@ -160,6 +179,25 @@ export interface QrDesignRepository {
   upsert(businessId: string, input: { design: QrDesign; updatedBy: string; now: string }): Promise<void>;
 }
 
+/** Visitas de un rango de fechas locales, agregadas por idioma, origen y celda día×hora. */
+export type VisitBreakdown = {
+  /** Idioma del móvil → visitas; `null` = desconocido. Solo los que tienen visitas. */
+  languages: Array<{ code: string | null; visits: number }>;
+  sources: { qr: number; link: number };
+  /** Solo celdas con visitas. */
+  cells: Array<{ weekday: number; hour: number; visits: number }>;
+};
+
+/** Visitas de la carta (eventos sueltos; spec visitas §5). */
+export interface MenuVisitRepository {
+  insert(businessId: string, visit: MenuVisit): Promise<void>;
+  /** Visitas por fecha local en el rango (solo los días con visitas). */
+  countByDate(businessId: string, range: DateRange): Promise<Array<{ date: string; visits: number }>>;
+  breakdown(businessId: string, range: DateRange): Promise<VisitBreakdown>;
+  /** Instante (ISO UTC) de la primera visita de toda la historia del negocio; `null` si no hay. */
+  firstVisitAt(businessId: string): Promise<string | null>;
+}
+
 export interface HealthRepository {
   ping(): Promise<void>;
 }
@@ -179,6 +217,7 @@ export type Repositories = {
   publicMenu: PublicMenuRepository;
   uploadTickets: UploadTicketRepository;
   qrDesigns: QrDesignRepository;
+  menuVisits: MenuVisitRepository;
   health: HealthRepository;
 };
 

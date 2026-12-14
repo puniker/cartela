@@ -2,48 +2,63 @@ import {
   deriveMenuColors,
   normalizeHex,
   normalizeOptionalHex,
-  type MenuColorOptions,
+  type MenuColorChoices,
   type MenuColors,
-  type MenuTemplateId,
+  type MenuTemplateGround,
 } from "@/lib/menu-colors";
+import { getMenuTemplateGround, type MenuTemplateId } from "@/lib/public-menu/template";
 
 export type ColorPreview = {
   /** Color principal normalizado (`#RRGGBB` en mayúsculas o el color por defecto). */
   base: string;
   /** Acento normalizado, o `null` (= automático: el color principal). */
   accent: string | null;
-  /** Fondo normalizado, o `null` (= automático: fondos neutros de cada tema). */
+  /** Fondo normalizado, o `null` (= automático: el fondo de la plantilla). */
   background: string | null;
+  /** Colores derivados con la paleta de la plantilla. */
   colors: MenuColors;
-  /** Se ha oscurecido/aclarado la superficie o el texto del color principal para cumplir AA (tema claro). */
+  /** Se ha oscurecido/aclarado la superficie o el texto del color principal para cumplir AA. */
   primaryAdjusted: boolean;
-  /** Se ha corregido el acento para que se lea como texto (tema claro). */
+  /** Se ha corregido el acento para que se lea como texto. */
   accentAdjusted: boolean;
-  /** Se ha aclarado u oscurecido el fondo para que el texto llegue a 7:1 (tema claro). */
+  /** Plantilla clara: se ha aclarado u oscurecido el fondo para que el texto llegue a 7:1. */
   backgroundAdjusted: boolean;
-  /** Alguno de los tres anteriores (compatibilidad con los consumidores existentes). */
+  /** Plantilla oscura: se usa una versión oscura del fondo elegido para que la plantilla siga oscura. */
+  backgroundToned: boolean;
+  /** Alguno de los ajustes anteriores. */
   adjusted: boolean;
 };
 
 /**
- * Colores derivados para la vista previa del panel y qué se ha corregido de lo elegido.
- * Se avisa por lo que ocurre en el tema claro (el oscuro siempre adapta los colores: aclara
- * los textos y usa el tinte oscuro del fondo, y eso no es una corrección de lo elegido).
+ * Colores derivados para el panel con la plantilla del borrador y qué se ha cambiado de lo
+ * elegido. El panel explica cada caso con su propio texto (`backgroundToned` no es una
+ * corrección de contraste: es el tono fijo de la plantilla).
  */
 export function getColorPreview(
   hex: string | null | undefined,
   template: MenuTemplateId,
-  options: MenuColorOptions = {},
+  options: MenuColorChoices = {},
 ): ColorPreview {
-  void template;
+  return colorPreviewForGround(hex, getMenuTemplateGround(template), options);
+}
+
+/** `getColorPreview` con la paleta base ya resuelta (no depende de qué plantillas hay). */
+export function colorPreviewForGround(
+  hex: string | null | undefined,
+  ground: MenuTemplateGround,
+  options: MenuColorChoices = {},
+): ColorPreview {
   const base = normalizeHex(hex);
   const accent = normalizeOptionalHex(options.accent);
   const background = normalizeOptionalHex(options.background);
-  const colors = deriveMenuColors(base, { accent, background });
+  const colors = deriveMenuColors(base, { ground, accent, background });
 
   const primaryAdjusted = colors.primary !== base || colors.primaryText !== base;
   const accentAdjusted = accent !== null && colors.accentText !== accent;
-  const backgroundAdjusted = background !== null && colors.surfaces?.background !== background;
+  const backgroundChanged = background !== null && colors.surfaces.background !== background;
+  const darkTemplate = ground.tone === "dark";
+  const backgroundAdjusted = backgroundChanged && !darkTemplate;
+  const backgroundToned = backgroundChanged && darkTemplate;
   return {
     base,
     accent,
@@ -52,6 +67,7 @@ export function getColorPreview(
     primaryAdjusted,
     accentAdjusted,
     backgroundAdjusted,
-    adjusted: primaryAdjusted || accentAdjusted || backgroundAdjusted,
+    backgroundToned,
+    adjusted: primaryAdjusted || accentAdjusted || backgroundAdjusted || backgroundToned,
   };
 }

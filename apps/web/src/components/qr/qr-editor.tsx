@@ -1,24 +1,37 @@
 "use client";
 
-import { DEFAULT_QR_DESIGN, assessQrLegibility, type QrDesign } from "@cartela/shared/qr";
+import { DEFAULT_QR_DESIGN, QR_ICON_SIZE_DEFAULT, assessQrLegibility, type QrDesign } from "@cartela/shared/qr";
 import type { QrDesignResponse } from "@cartela/shared/schemas";
-import { CircleCheckIcon, RotateCcwIcon } from "lucide-react";
-import { startTransition, useActionState, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { CircleIcon, RotateCcwIcon, ScanLineIcon, SquareIcon, SquircleIcon, UtensilsCrossedIcon } from "lucide-react";
+import { startTransition, useActionState, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { saveQrDesignAction } from "@/app/panel/qr/actions";
+import { BusinessAvatar, businessInitials } from "@/app/panel/_components/business-avatar";
+import { LogoSymbol } from "@/components/brand/logo";
+import { ComingSoonBadge } from "@/components/common/coming-soon-badge";
 import { StatusAlert } from "@/components/common/status-alert";
-import { SaveBar } from "@/components/menu-editor/editor-top-bar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FieldDescription, FieldGroup, FieldLegend, FieldSeparator, FieldSet } from "@/components/ui/field";
+import { FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/actions";
 import { NETWORK_ERROR } from "@/lib/errors";
 import {
-  QR_BACKGROUND_SWATCHES,
+  QR_DOT_SHAPES,
+  qrCenterChoiceOf,
+  qrCenterOptions,
+  qrDotShapeOf,
+  qrTitleFieldValue,
+  withCenterChoice,
+  withDotShape,
+  withTitleText,
+  type QrCenterChoice,
+  type QrDotShape,
+} from "@/lib/qr-design/controls";
+import {
   buildQrDesignPayload,
   describeQrDesign,
-  formatContrast,
   hasUnsavedChanges,
   isDefaultQrDesign,
   isSameQrDesign,
@@ -26,37 +39,46 @@ import {
   qrModuleSwatches,
   qrSaveBlockReason,
   qrSaveStatus,
+  qrTitleLength,
 } from "@/lib/qr-design/editor-state";
 import { renderQrSvg, type QrLogoSource } from "@/lib/qr-design/render-svg";
 import { cn } from "@/lib/utils";
 
-import { QrColorPicker } from "./qr-color-picker";
+import { QrCodeColor } from "./qr-code-color";
 import { QrDownloads, type QrDownloadGate } from "./qr-downloads";
-import { QrIconOptions } from "./qr-icon-options";
-import { QrIssueAlerts, QrLegibilityBadge, QrLegibilityList, QrLegibilityLive } from "./qr-legibility";
+import { QrIssueAlerts, QrLegibilityLive } from "./qr-legibility";
 import { QrPosterGallery } from "./qr-poster-gallery";
-import { QR_PREVIEW_DESC_ID, QrPreviewDialog, QrPreviewImage } from "./qr-preview";
+import { QR_PREVIEW_DESC_ID, QrPreviewImage } from "./qr-preview";
 import { QrDiscardButton, QrSaveButton, QrSaveReason, QrSaveStatusText } from "./qr-save-controls";
-import { QrShapeOptions } from "./qr-shape-options";
-import { QrTitleOptions } from "./qr-title-options";
+import { QrSegmented } from "./qr-segmented";
 
 type SaveResult = ActionResult<QrDesignResponse> | null;
 type ServerError = { error: string; fieldErrors: Record<string, string> };
 
 const COLOR_ISSUES = ["low_contrast", "contrast_below_recommended", "inverted"] as const;
+const TITLE_PLACEHOLDER = "Carta · Menu · Karta";
+
+const SHAPE_ICONS: Record<QrDotShape, ReactNode> = {
+  square: <SquareIcon aria-hidden="true" className="hidden size-4 shrink-0 min-[400px]:block" />,
+  rounded: <SquircleIcon aria-hidden="true" className="hidden size-4 shrink-0 min-[400px]:block" />,
+  dots: <CircleIcon aria-hidden="true" className="hidden size-4 shrink-0 min-[400px]:block" />,
+};
 
 /**
- * Editor del QR (`/panel/qr`, ux §2–§6): cards «Diseño del QR», «Descargar el QR» y
- * «Plantillas para imprimir», que comparten el diseño en edición, el guardado y el estado
- * «cambios sin guardar». Admin y personal. Montar con `key={business.id}`.
+ * Editor del QR (`/panel/qr`, Pencil Dl3YS): «Personalizar» (color, forma de los puntos, texto
+ * encima y centro del código), vista previa con «Guardar diseño del QR», «Descargar el QR» y
+ * «Carteles para imprimir». Admin y personal. Montar con `key={business.id}`.
  *
- * La vista previa y las miniaturas usan el diseño EN EDICIÓN; las descargas, el GUARDADO
- * (por eso se bloquean con cambios sin guardar).
+ * La vista previa y las miniaturas usan el diseño EN EDICIÓN; las descargas, el GUARDADO (por
+ * eso se bloquean con cambios sin guardar). Los controles traducen cada elección a los campos
+ * del diseño (`lib/qr-design/controls.ts`); los del diseño anterior que ya no tienen control
+ * (fondo, tamaño del icono) se conservan y «Volver al diseño original» los restablece.
  */
 export function QrEditor({
   businessId,
   businessName,
   primaryColor,
+  logoPath,
   initial,
   url,
   shortUrl,
@@ -66,10 +88,11 @@ export function QrEditor({
   businessId: string;
   businessName: string;
   primaryColor: string;
+  logoPath: string | null;
   initial: QrDesignResponse;
-  /** URL pública de la carta (la que codifica el QR). */
+  /** URL que codifica el QR (`getMenuQrUrl`: la pública con `#qr`). */
   url: string;
-  /** La misma URL sin protocolo, para las plantillas. */
+  /** La misma URL sin protocolo, para los carteles. */
   shortUrl: string;
   logoUrl: string | null;
   isAdmin: boolean;
@@ -110,7 +133,7 @@ export function QrEditor({
   const status = qrSaveStatus({ saving, dirty, updatedAt });
   const lowContrast = legibility.level === "error";
 
-  // Vista previa: diferida para que arrastrar el slider o el selector de color no bloquee la UI.
+  // Vista previa: diferida para que el selector de color no bloquee la UI.
   const deferredDesign = useDeferredValue(design);
   const logo = useMemo<QrLogoSource>(() => (logoUrl ? { href: logoUrl } : null), [logoUrl]);
   const previewDesign = useMemo(() => normalizeQrDesign(deferredDesign), [deferredDesign]);
@@ -127,11 +150,6 @@ export function QrEditor({
 
   function replaceDesign(next: QrDesign) {
     setDesign(next);
-    setServerError(null);
-  }
-
-  function patchDesign(patch: Partial<QrDesign>) {
-    setDesign((current) => ({ ...current, ...patch }));
     setServerError(null);
   }
 
@@ -157,7 +175,7 @@ export function QrEditor({
     if (isDefault) return;
     const previous = design;
     replaceDesign(DEFAULT_QR_DESIGN);
-    toast("Diseño restablecido. Guárdalo para aplicarlo.", {
+    toast("Diseño original recuperado. Guárdalo para aplicarlo.", {
       action: { label: "Deshacer", onClick: () => replaceDesign(previous) },
     });
   }
@@ -171,8 +189,14 @@ export function QrEditor({
     onDiscard: discard,
   };
 
-  const fieldErrors = serverError?.fieldErrors ?? {};
   const colorsAlertId = "qr-colores-aviso";
+  const titleError = serverError?.fieldErrors.title_text ?? null;
+  const titleValue = qrTitleFieldValue(design);
+  const centerOptions = qrCenterOptions(design).map((option) => ({
+    ...option,
+    icon: centerIcon(option.value, { name: businessName, logoPath, primaryColor }),
+  }));
+  const colorIssue = legibility.issues.some((issue) => (COLOR_ISSUES as readonly string[]).includes(issue.code));
 
   return (
     <>
@@ -181,168 +205,174 @@ export function QrEditor({
       </p>
       <QrLegibilityLive legibility={legibility} />
 
-      <Card role="region" aria-labelledby="qr-diseno">
-        <CardHeader>
-          <CardTitle>
-            <h2 id="qr-diseno">Diseño del QR</h2>
-          </CardTitle>
-          <CardDescription>
-            Elige los colores, la forma, el título y el icono. La vista previa cambia al momento; guarda el diseño para
-            usarlo en las descargas y las plantillas.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          {/* Tira de vista previa (< lg): sticky solo mientras el editor está en pantalla. */}
-          <div className="sticky top-14 z-[5] -mx-6 flex items-center gap-4 border-b bg-card/95 px-6 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80 lg:hidden">
-            <div className="shrink-0 rounded-md bg-muted p-1.5">
-              <QrPreviewImage qr={qr} businessName={businessName} fit="box" className="size-24" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <QrLegibilityBadge legibility={legibility} />
-              <QrSaveStatusText status={status} className="md:hidden" />
-              <QrPreviewDialog
-                qr={qr}
-                businessName={businessName}
-                legibility={legibility}
-                iconSize={design.icon_size}
-                isAdmin={isAdmin}
-              />
-            </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6">
+        {/* Vista previa: primero en móvil (se ve lo que se cambia); a la derecha desde `lg`. */}
+        <section
+          aria-label="Vista previa y guardado"
+          className="flex flex-col items-center justify-center gap-5 self-stretch rounded-lg bg-muted p-5 sm:p-8 lg:order-2"
+        >
+          <div className="flex w-full max-w-[16rem] flex-col items-center gap-3 rounded-lg bg-white p-5 shadow-dialog sm:max-w-[22rem] sm:gap-4 sm:p-6">
+            <QrPreviewImage qr={qr} businessName={businessName} className="w-full max-w-[17rem]" />
+            {/* Papel: siempre blanco con tinta oscura, como el cartel impreso. */}
+            <p className="text-[15px] font-bold text-black">{businessName}</p>
           </div>
-
-          {/* Controles */}
-          <div className="flex min-w-0 flex-col gap-6">
-            <FieldGroup className="gap-6">
-              <FieldSet className="min-w-0 gap-5">
-                <FieldLegend className="mb-0 text-base font-semibold">Colores</FieldLegend>
-                <QrColorPicker
-                  legend="Color de los módulos"
-                  idPrefix="qr-color-modulos"
-                  swatches={qrModuleSwatches(primaryColor)}
-                  swatchesLabel="Colores sugeridos para los módulos"
-                  paletteLabel="Elegir otro color de los módulos en la paleta"
-                  value={design.foreground}
-                  onChange={(foreground) => patchDesign({ foreground })}
-                  invalid={lowContrast}
-                  describedBy={lowContrast ? colorsAlertId : undefined}
-                  error={fieldErrors.foreground}
-                />
-                <QrColorPicker
-                  legend="Color del fondo"
-                  idPrefix="qr-color-fondo"
-                  swatches={QR_BACKGROUND_SWATCHES}
-                  swatchesLabel="Colores sugeridos para el fondo"
-                  paletteLabel="Elegir otro color del fondo en la paleta"
-                  value={design.background}
-                  onChange={(background) => patchDesign({ background })}
-                  invalid={lowContrast}
-                  describedBy={lowContrast ? colorsAlertId : undefined}
-                  error={fieldErrors.background}
-                />
-                <div id={colorsAlertId}>
-                  {legibility.issues.some((issue) => (COLOR_ISSUES as readonly string[]).includes(issue.code)) ? (
-                    <QrIssueAlerts
-                      legibility={legibility}
-                      codes={COLOR_ISSUES}
-                      iconSize={design.icon_size}
-                      isAdmin={isAdmin}
-                    />
-                  ) : (
-                    <ContrastOk contrast={legibility.contrast} />
-                  )}
-                </div>
-              </FieldSet>
-
-              <FieldSeparator />
-              <QrShapeOptions design={design} onChange={patchDesign} />
-              <FieldSeparator />
-              <QrTitleOptions design={design} onChange={replaceDesign} serverError={fieldErrors.title_text} />
-              <FieldSeparator />
-              <QrIconOptions
-                design={design}
-                onChange={patchDesign}
-                legibility={legibility}
-                logoUrl={logoUrl}
-                isAdmin={isAdmin}
-              />
-              <FieldSeparator />
-            </FieldGroup>
-
-            <div className="flex flex-col gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className={cn("self-start", isDefault && "cursor-not-allowed opacity-50")}
-                aria-disabled={isDefault || undefined}
-                aria-describedby="qr-restablecer-ayuda"
-                onClick={reset}
-              >
-                <RotateCcwIcon aria-hidden="true" />
-                Restablecer diseño
-              </Button>
-              <FieldDescription id="qr-restablecer-ayuda">
-                Vuelve al QR negro sobre blanco, sin título ni icono.
-              </FieldDescription>
-            </div>
-
-            {serverError ? (
-              <StatusAlert tone="error" className="lg:hidden">
-                {serverError.error}
-              </StatusAlert>
-            ) : null}
-          </div>
-
-          {/* Barra de guardar (< lg): sticky abajo en móvil, estática al pie entre md y lg. */}
-          <SaveBar className="-mx-6 px-6 md:mx-0 md:justify-between md:px-0 lg:hidden">
-            <div className="flex flex-col gap-1">
-              <QrSaveStatusText status={status} className="hidden md:flex" />
-              <QrSaveReason id="qr-guardar-motivo-barra" reason={saveReason} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
-              <QrDiscardButton dirty={dirty} saving={saving} onDiscard={discard} short />
-              <QrSaveButton reason={saveReason} reasonId="qr-guardar-motivo-barra" onSave={save} />
-            </div>
-          </SaveBar>
-
-          {/* Columna de vista previa (lg+): después de los controles en el DOM. */}
-          <div className="hidden flex-col gap-4 lg:sticky lg:top-20 lg:flex lg:self-start">
-            <div className="rounded-lg border bg-muted p-3">
-              <QrPreviewImage qr={qr} businessName={businessName} className="mx-auto w-full max-w-72" />
-            </div>
-            <div className="flex flex-col gap-2">
-              <QrLegibilityBadge legibility={legibility} />
-              <QrLegibilityList legibility={legibility} />
+          <div className="flex w-full max-w-[22rem] flex-col items-center gap-2">
+            <div className="flex w-full flex-wrap justify-center gap-2">
+              {dirty ? <QrDiscardButton dirty={dirty} saving={saving} onDiscard={discard} short /> : null}
+              <QrSaveButton reason={saveReason} reasonId="qr-guardar-motivo" onSave={save} label="Guardar diseño del QR" />
             </div>
             <QrSaveStatusText status={status} />
+            <QrSaveReason id="qr-guardar-motivo" reason={saveReason} className="text-center" />
             {serverError ? <StatusAlert tone="error">{serverError.error}</StatusAlert> : null}
-            <div className="flex justify-end gap-2">
-              <QrDiscardButton dirty={dirty} saving={saving} onDiscard={discard} />
-              <QrSaveButton reason={saveReason} reasonId="qr-guardar-motivo" onSave={save} />
-            </div>
-            <QrSaveReason id="qr-guardar-motivo" reason={saveReason} />
           </div>
-        </CardContent>
-      </Card>
+        </section>
 
-      <QrDownloads gate={gate} />
-      <QrPosterGallery
-        url={url}
-        shortUrl={shortUrl}
-        businessName={businessName}
-        design={previewDesign}
-        logo={logo}
-        gate={gate}
-      />
+        <section aria-labelledby="qr-personalizar" className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5 sm:p-6 lg:order-1">
+          <h2 id="qr-personalizar" className="font-display text-xl leading-tight font-bold">
+            Personalizar
+          </h2>
+
+          <div className="flex flex-col gap-3">
+            <QrCodeColor
+              id="qr-color"
+              swatches={qrModuleSwatches(primaryColor).slice(0, 4)}
+              value={design.foreground}
+              onChange={(foreground) => replaceDesign({ ...design, foreground })}
+              invalid={lowContrast}
+              describedBy={colorsAlertId}
+            />
+            <div id={colorsAlertId}>
+              {colorIssue ? (
+                <QrIssueAlerts legibility={legibility} codes={COLOR_ISSUES} iconSize={design.icon_size} isAdmin={isAdmin} />
+              ) : (
+                <p className="inline-flex min-h-8 items-center gap-2 rounded-sm bg-success-soft px-3 py-1.5 text-[13px] font-bold text-success">
+                  <ScanLineIcon aria-hidden="true" className="size-4 shrink-0" />
+                  Buen contraste: se lee con cualquier móvil
+                </p>
+              )}
+            </div>
+            {serverError?.fieldErrors.foreground ? <FieldError>{serverError.fieldErrors.foreground}</FieldError> : null}
+          </div>
+
+          <QrSegmented
+            id="qr-forma"
+            label="Forma de los puntos"
+            value={qrDotShapeOf(design)}
+            options={QR_DOT_SHAPES.map((shape) => ({ ...shape, icon: SHAPE_ICONS[shape.value] }))}
+            onChange={(shape) => replaceDesign(withDotShape(design, shape))}
+          />
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="qr-titulo">Texto encima del código</Label>
+            <Input
+              id="qr-titulo"
+              value={titleValue}
+              placeholder={TITLE_PLACEHOLDER}
+              autoComplete="off"
+              aria-invalid={titleError ? true : undefined}
+              aria-describedby={`qr-titulo-ayuda${titleError ? " qr-titulo-error" : ""}`}
+              onChange={(e) => replaceDesign(withTitleText(design, e.target.value))}
+            />
+            <div className="flex items-start justify-between gap-3">
+              <p id="qr-titulo-ayuda" className="text-[13px] text-muted-foreground">
+                Ponlo en varios idiomas para que el turista sepa qué es. Déjalo vacío si no quieres texto.
+              </p>
+              <span aria-hidden="true" className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                {qrTitleLength(titleValue)}/40
+              </span>
+            </div>
+            {titleError ? <FieldError id="qr-titulo-error">{titleError}</FieldError> : null}
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <QrSegmented<QrCenterChoice>
+              id="qr-centro"
+              label="Centro del código"
+              value={qrCenterChoiceOf(design)}
+              options={centerOptions}
+              onChange={(choice) => replaceDesign(withCenterChoice(design, choice))}
+            />
+            <QrIssueAlerts
+              legibility={legibility}
+              codes={["logo_missing", "icon_too_large"]}
+              iconSize={design.icon_size}
+              isAdmin={isAdmin}
+            />
+            {legibility.issues.some((issue) => issue.code === "icon_too_large") ? (
+              // El tamaño del icono ya no tiene control: un diseño anterior con el icono grande se arregla aquí.
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="self-start"
+                onClick={() => replaceDesign({ ...design, icon_size: QR_ICON_SIZE_DEFAULT })}
+              >
+                Reducir el icono
+              </Button>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-3 rounded-md border-[1.5px] border-dashed p-3">
+              {/* Apagado (Pencil: opacidad 35 %). El logo es imagen y admite la opacidad; las iniciales
+                  son texto y deben llegar a 4,5:1 (AA): van en `muted-foreground` sobre `muted`. */}
+              {logoPath ? (
+                <BusinessAvatar
+                  business={{ name: businessName, logoPath, primaryColor }}
+                  className="size-10 rounded-sm opacity-40"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-muted font-display text-sm font-bold text-muted-foreground"
+                >
+                  {businessInitials(businessName)}
+                </span>
+              )}
+              <div className="flex min-w-[10rem] flex-1 flex-col">
+                <p className="text-[15px] font-bold text-muted-foreground">Tu logo en el centro</p>
+                <p className="text-[13px] text-muted-foreground">El de tu local, en lugar del símbolo.</p>
+              </div>
+              <ComingSoonBadge />
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn("self-start", isDefault && "cursor-not-allowed opacity-50")}
+            aria-disabled={isDefault || undefined}
+            aria-describedby="qr-restablecer-ayuda"
+            onClick={reset}
+          >
+            <RotateCcwIcon aria-hidden="true" />
+            Volver al diseño original
+          </Button>
+          <p id="qr-restablecer-ayuda" className="sr-only">
+            Negro sobre blanco, con puntos cuadrados, sin texto y con el símbolo de Cartela en el centro.
+          </p>
+        </section>
+
+        <QrDownloads gate={gate} className="lg:order-3" />
+        <QrPosterGallery
+          url={url}
+          shortUrl={shortUrl}
+          businessName={businessName}
+          design={previewDesign}
+          logo={logo}
+          gate={gate}
+          className="lg:order-4"
+        />
+      </div>
     </>
   );
 }
 
-/** Mensaje de colores cuando no hay avisos de contraste (ux §3.1). */
-function ContrastOk({ contrast }: { contrast: number }) {
-  return (
-    <p className="flex items-start gap-2 text-sm text-muted-foreground">
-      <CircleCheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
-      Contraste {formatContrast(contrast)}:1: se lee bien.
-    </p>
-  );
+/** Icono de cada opción de «Centro del código». */
+function centerIcon(
+  choice: QrCenterChoice,
+  business: { name: string; logoPath: string | null; primaryColor: string },
+): ReactNode {
+  if (choice === "none") return null;
+  if (choice === "cubiertos") return <UtensilsCrossedIcon aria-hidden="true" className="size-4 shrink-0" />;
+  if (choice === "logo") return <BusinessAvatar business={business} size="sm" className="size-5 rounded-xs text-[10px]" />;
+  if (choice === "cartela") return <LogoSymbol size={18} />;
+  return null;
 }

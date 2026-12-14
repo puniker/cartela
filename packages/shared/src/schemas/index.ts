@@ -2,7 +2,7 @@
  * Esquemas zod (requests) y tipos de respuesta del contrato HTTP. ESTE subpath importa zod:
  * desde el JS de cliente úsalo solo con `import type`. Las constantes y helpers puros están en
  * los demás subpaths (`languages`, `allergens`, `slug`, `translations`, `business`, `common`,
- * `roles`, `images`, `errors`, `auth`, `api-routes`, `qr`), que no importan zod.
+ * `roles`, `images`, `errors`, `auth`, `api-routes`, `qr`, `visits`), que no importan zod.
  */
 export * from "./auth";
 export * from "./businesses";
@@ -13,6 +13,8 @@ export * from "./menu";
 export * from "./public-menu";
 export * from "./qr";
 export * from "./uploads";
+export * from "./visits";
+export * from "./webhooks";
 
 // Compatibilidad: constantes que antes se exportaban desde este subpath.
 export * from "../business";

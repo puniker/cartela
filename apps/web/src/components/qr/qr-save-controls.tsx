@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheckIcon, CircleDotIcon } from "lucide-react";
+import { CheckIcon, CircleCheckIcon, CircleDotIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -17,7 +17,7 @@ export function QrSaveStatusText({ status, className }: { status: QrSaveStatus; 
   return (
     <p className={cn("flex items-center gap-2 text-sm", className)}>
       {status === "saving" ? <Spinner aria-hidden="true" role={undefined} aria-label={undefined} /> : null}
-      {status === "dirty" ? <CircleDotIcon aria-hidden="true" className="size-4 shrink-0 text-warning" /> : null}
+      {status === "dirty" ? <CircleDotIcon aria-hidden="true" className="size-4 shrink-0 text-warning-foreground" /> : null}
       {status === "saved" ? (
         <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       ) : null}
@@ -64,11 +64,14 @@ export function QrSaveButton({
   reason,
   reasonId,
   onSave,
+  label = "Guardar diseño",
   className,
 }: {
   reason: QrSaveBlockReason | null;
   reasonId: string;
   onSave: () => void;
+  /** Texto del botón (p. ej. «Guardar diseño del QR»). */
+  label?: string;
   className?: string;
 }) {
   const saving = reason === "saving";
@@ -84,8 +87,8 @@ export function QrSaveButton({
       }}
       className={cn(blocked && "cursor-not-allowed opacity-50", className)}
     >
-      {saving ? <Spinner aria-hidden="true" role={undefined} aria-label={undefined} /> : null}
-      {saving ? "Guardando…" : "Guardar diseño"}
+      {saving ? <Spinner aria-hidden="true" role={undefined} aria-label={undefined} /> : <CheckIcon aria-hidden="true" />}
+      {saving ? "Guardando…" : label}
     </Button>
   );
 }
@@ -109,7 +112,7 @@ export function QrDiscardButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="secondary"
       aria-disabled={blocked || undefined}
       onClick={() => {
         if (!blocked) onDiscard();

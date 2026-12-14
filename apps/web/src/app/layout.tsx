@@ -1,22 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Lora, Nunito } from "next/font/google";
+import { Big_Shoulders, Bricolage_Grotesque, Fraunces, Hanken_Grotesk, Nunito } from "next/font/google";
+import { Suspense } from "react";
 
-import { ThemeProvider } from "@/components/theme/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
 import { getSiteUrl } from "@/lib/env";
+import { SITE_LANG } from "@/lib/public-menu/document-lang";
+
+import { SiteToaster } from "./_components/site-toaster";
 
 import "./globals.css";
 
-// Geist: fuente de la UI (panel, landing, auth y carta moderna/minimal).
-const geistSans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-geist-sans", display: "swap" });
+// Hanken Grotesk: fuente de toda la UI (`font-sans`), también el cuerpo de la carta pública.
+const hanken = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-hanken-grotesk", display: "swap" });
 
-// Geist Mono: código, slugs, URLs.
-const geistMono = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist-mono", display: "swap" });
+// Bricolage Grotesque: titulares del panel, landing, acceso y onboarding (`font-display`).
+// Con el eje `opsz` (tamaño óptico automático, como en Pencil: más compacta en titulares grandes).
+// preload: false → la carta pública no la descarga si no la usa (< 2 s en 4G).
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
+  variable: "--font-bricolage-grotesque",
+  display: "swap",
+  preload: false,
+});
 
-// Títulos de la carta pública: Lora (Clásica por defecto, o tipografía "serif") y Nunito (tipografía
-// "rounded"). preload: false → solo se descargan si la página las usa.
-const lora = Lora({ subsets: ["latin", "latin-ext"], variable: "--font-lora", display: "swap", preload: false });
+// Títulos de la carta pública (spec rediseno-v4 D7; components/public-menu/menu-colors.css):
+// Fraunces ("serif"), Nunito ("rounded") y Big Shoulders (display de Noche; el "sans" de Mantel
+// y Mañana es Hanken Grotesk, ya descargada para el cuerpo). preload: false → solo se descargan las que usa la plantilla pintada; en
+// el resto de páginas solo cuestan su @font-face.
+const fraunces = Fraunces({ subsets: ["latin", "latin-ext"], variable: "--font-fraunces", display: "swap", preload: false });
 const nunito = Nunito({ subsets: ["latin", "latin-ext"], variable: "--font-nunito", display: "swap", preload: false });
+// Next no tiene las métricas de Big Shoulders para ajustar la fuente de reserva («Failed to find
+// font override values»): sin ajuste automático y con reservas estrechas (condensadas) para que
+// el salto al cargar Noche sea pequeño (Arial Narrow en Windows/macOS, Avenir Next Condensed en
+// iOS, Roboto Condensed vía `sans-serif-condensed` en Android).
+const bigShoulders = Big_Shoulders({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-big-shoulders",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  fallback: ["Arial Narrow", "Avenir Next Condensed", "sans-serif-condensed", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
@@ -32,35 +56,32 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Coinciden con --background en claro (oklch(1 0 0)) y en oscuro (oklch(0.145 0 0)).
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  // = --background (#F4F6FB). Solo tema claro (spec rediseno-v4 D1).
+  themeColor: "#f4f6fb",
 };
 
 /**
- * Root layout único (`lang="es"`): sitio, auth, onboarding, panel y carta pública.
- * `suppressHydrationWarning`: next-themes añade la clase `dark` en <html> antes de hidratar
- * (script inline, sin flash de tema).
- * La carta pública marca su idioma en su contenedor raíz (`<div lang={lang}>`).
+ * Root layout único: sitio, auth, onboarding, panel y carta pública.
+ *
+ * `<html lang>` es el castellano del sitio. La carta pública (`/c/<slug>/<idioma>`) lo cambia al
+ * idioma de la carta antes del primer pintado con un script en línea y lo mantiene en las
+ * navegaciones de cliente (`lib/public-menu/document-lang.ts`); por eso `suppressHydrationWarning`
+ * en <html> (solo afecta a los atributos de esta etiqueta). Ver ese fichero para el porqué de no
+ * tener aún un root layout propio para la carta.
  */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="es"
+      lang={SITE_LANG}
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${nunito.variable} h-full`}
+      className={`${hanken.variable} ${bricolage.variable} ${fraunces.variable} ${nunito.variable} ${bigShoulders.variable} h-full`}
     >
       <body className="flex min-h-full flex-col bg-background text-foreground antialiased">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
-          {/* Con una barra de acción fija abajo (editor en móvil) los toasts suben por encima: ver globals.css. */}
-          <Toaster
-            offset={{ bottom: "calc(24px + var(--mobile-action-bar, 0px))" }}
-            mobileOffset={{ bottom: "calc(16px + var(--mobile-action-bar, 0px))" }}
-          />
-        </ThemeProvider>
+        {children}
+        {/* Lee la URL (no se pinta en la carta pública): con Cache Components, dentro de <Suspense>. */}
+        <Suspense fallback={null}>
+          <SiteToaster />
+        </Suspense>
       </body>
     </html>
   );

@@ -50,7 +50,7 @@ function jsonSchema(response: unknown): Node {
   return node(node(node(node(response).content)["application/json"]).schema);
 }
 
-function operation(path: string, method: "get" | "patch"): Node {
+function operation(path: string, method: "get" | "patch" | "post" | "put"): Node {
   return node(node(node(doc.paths)[path])[method]);
 }
 
@@ -166,6 +166,99 @@ describe("documentación OpenAPI (/docs/json)", () => {
       expect(Object.keys(propertiesOf(node(business)))).toEqual(
         expect.arrayContaining(["accent_color", "background_color", "font_family"]),
       );
+    });
+
+    it("GET /v1/public/menus/{slug}: platos con is_available y rama unpublished con los datos mínimos", () => {
+      const op = operation("/v1/public/menus/{slug}", "get");
+      const schema = deref(jsonSchema(node(node(op.responses)["200"])));
+      const branch = (status: string) =>
+        ((schema.oneOf as Node[]) ?? []).map(deref).find((candidate) => propertiesOf(candidate).status?.const === status);
+
+      const categories = propertiesOf(node(branch("ok")))["categories"];
+      const dishes = propertiesOf(deref(node(node(categories).items)))["dishes"];
+      const dishProps = Object.keys(propertiesOf(deref(node(node(dishes).items))));
+      expect(dishProps).toContain("is_available");
+      expect(dishProps).not.toContain("sold_out_at");
+
+      const unpublished = propertiesOf(node(branch("unpublished")))["business"];
+      expect(Object.keys(propertiesOf(node(unpublished))).sort()).toEqual(
+        ["default_language", "id", "logo_path", "name", "primary_color"].sort(),
+      );
+    });
+  });
+
+  describe("rediseño v4: agotados, reinicio diario y duplicar", () => {
+    const responseProps = (path: string, method: "get" | "post" | "put", status: string) =>
+      propertiesOf(deref(jsonSchema(node(node(operation(path, method).responses)[status]))));
+
+    it("Dish incluye sold_out_at y BusinessSummary daily_reset_enabled", () => {
+      expect(Object.keys(responseProps("/v1/businesses/{businessId}/dishes/{dishId}", "get", "200"))).toContain("sold_out_at");
+      expect(Object.keys(responseProps("/v1/businesses/{businessId}", "get", "200"))).toContain("daily_reset_enabled");
+    });
+
+    it("POST …/duplicate: 201 con el plato y 404 dish_not_found", () => {
+      const path = "/v1/businesses/{businessId}/dishes/{dishId}/duplicate";
+      expect(Object.keys(responseProps(path, "post", "201"))).toEqual(expect.arrayContaining(["id", "sold_out_at"]));
+      const notFound = propertiesOf(responseProps(path, "post", "404").error as Node).code;
+      expect(notFound?.enum).toEqual(expect.arrayContaining(["dish_not_found", "not_member"]));
+    });
+
+    it("PUT …/daily-reset: cuerpo { daily_reset_enabled } y 200 BusinessSummary", () => {
+      const op = operation("/v1/businesses/{businessId}/daily-reset", "put");
+      expect(Object.keys(propertiesOf(deref(jsonSchema(node(op.requestBody)))))).toEqual(["daily_reset_enabled"]);
+      expect(Object.keys(responseProps("/v1/businesses/{businessId}/daily-reset", "put", "200"))).toContain(
+        "daily_reset_enabled",
+      );
+    });
+  });
+
+  describe("visitas de la carta", () => {
+    const visitsPath = "/v1/businesses/{businessId}/visits";
+    const recordPath = "/v1/public/menus/{slug}/visits";
+    const errorCodes = (path: string, method: "get" | "post", status: string) =>
+      (propertiesOf(
+        propertiesOf(deref(jsonSchema(node(node(operation(path, method).responses)[status])))).error as Node,
+      ).code?.enum ?? []) as string[];
+
+    it("POST …/visits: cuerpo { source, device_language }, 204 y errores 400/404/429", () => {
+      const op = operation(recordPath, "post");
+      expect(op.tags).toEqual(["Visitas"]);
+      expect(op.security).toEqual([{ internalKey: [] }]);
+      const body = propertiesOf(deref(jsonSchema(node(op.requestBody))));
+      expect(Object.keys(body).sort()).toEqual(["device_language", "source"]);
+      expect(body.source?.enum).toEqual(["qr", "link"]);
+      expect(Object.keys(node(op.responses))).toEqual(expect.arrayContaining(["204", "400", "403", "404", "429", "500"]));
+      expect(errorCodes(recordPath, "post", "404")).toEqual(["not_found"]);
+      expect(errorCodes(recordPath, "post", "400")).toEqual(["validation_failed"]);
+    });
+
+    it("GET …/visits: query month, sesión y 200 VisitStats con los tres periodos", () => {
+      const op = operation(visitsPath, "get");
+      expect(op.security).toEqual([{ internalKey: [], bearerAuth: [] }]);
+      const parameters = (op.parameters as Node[]).map((parameter) => `${String(parameter.in)}:${String(parameter.name)}`);
+      expect(parameters).toEqual(expect.arrayContaining(["path:businessId", "query:month"]));
+
+      const props = propertiesOf(deref(jsonSchema(node(node(op.responses)["200"]))));
+      expect(Object.keys(props).sort()).toEqual(
+        [
+          "business_created_at",
+          "comparison",
+          "current",
+          "days_in_month",
+          "first_visit_at",
+          "generated_at",
+          "is_current_month",
+          "month",
+          "previous_month_daily",
+          "timezone",
+        ].sort(),
+      );
+      expect(Object.keys(propertiesOf(node(props.current))).sort()).toEqual(
+        ["by_weekday_hour", "daily", "from", "languages", "sources", "to", "total", "unknown_language_visits"].sort(),
+      );
+      expect(errorCodes(visitsPath, "get", "400")).toEqual(["validation_failed"]);
+      expect(errorCodes(visitsPath, "get", "404")).toEqual(["not_member"]);
+      expect(errorCodes(visitsPath, "get", "401")).toEqual(["not_authenticated"]);
     });
   });
 });

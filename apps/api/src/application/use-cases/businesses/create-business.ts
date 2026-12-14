@@ -16,8 +16,9 @@ import { toBusinessSummary } from "../../mappers";
 type CreateBusinessInput = z.output<typeof createBusinessRequestSchema>;
 
 /**
- * `POST /v1/businesses` (antiguo `create_business`): plan `free`, plantilla `clasica`,
- * idiomas `{es,en}` y el creador como `admin`, todo en una transacción.
+ * `POST /v1/businesses` (antiguo `create_business`): plan `free`, plantilla
+ * `DEFAULT_TEMPLATE_ID` (siempre explícita: el DEFAULT de la columna es de V1 y ya no existe),
+ * idiomas `{es,en}`, sin reinicio diario y el creador como `admin`, todo en una transacción.
  */
 export async function createBusiness(ctx: AppContext, userId: string, input: CreateBusinessInput): Promise<BusinessSummary> {
   const now = ctx.clock.now().toISOString();
@@ -40,6 +41,8 @@ export async function createBusiness(ctx: AppContext, userId: string, input: Cre
       enabledLanguages: [...DEFAULT_ENABLED_LANGUAGES],
       plan: "free",
       isPublished: true,
+      dailyResetEnabled: false,
+      lastDailyResetOn: null,
       createdBy: userId,
       createdAt: now,
       updatedAt: now,

@@ -24,7 +24,21 @@ describe("loadConfig", () => {
       resend: null,
       google: null,
       emailOutboxDir: null,
+      webRevalidateUrl: "https://cartela.test/api/revalidate",
+      dailyResetJobEnabled: true,
     });
+  });
+
+  it("webhook de revalidación y tarea del reinicio diario configurables", () => {
+    const config = loadConfig({
+      ...base,
+      WEB_REVALIDATE_URL: "https://interno.cartela.test/api/revalidate/",
+      DAILY_RESET_JOB_ENABLED: "false",
+    });
+    expect(config.webRevalidateUrl).toBe("https://interno.cartela.test/api/revalidate");
+    expect(config.dailyResetJobEnabled).toBe(false);
+    expect(() => loadConfig({ ...base, WEB_REVALIDATE_URL: "no-es-url" })).toThrow("WEB_REVALIDATE_URL");
+    expect(() => loadConfig({ ...base, DAILY_RESET_JOB_ENABLED: "quizá" })).toThrow("DAILY_RESET_JOB_ENABLED");
   });
 
   it("TRUST_PROXY: booleano, nº de saltos o lista", () => {

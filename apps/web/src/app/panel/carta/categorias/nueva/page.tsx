@@ -1,17 +1,8 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { CategoryEditor } from "@/components/menu-editor/category-editor";
-import { requireCurrentBusiness } from "@/lib/auth/session";
+import { MENU_PATH } from "@/lib/menu-editor/routes";
 
-import { editorLanguages } from "../../data";
-
-export const metadata: Metadata = { title: "Nueva categoría", robots: { index: false } };
-
-export const instant = false;
-
-export default async function NewCategoryPage() {
-  const current = await requireCurrentBusiness("/panel/carta/categorias/nueva");
-  return (
-    <CategoryEditor businessId={current.business.id} languages={editorLanguages(current.business)} category={null} />
-  );
+/** Las categorías se crean en un diálogo de la Carta (diseño Ir1Qw): ruta antigua → Carta. */
+export default function NewCategoryPage(): never {
+  redirect(MENU_PATH);
 }

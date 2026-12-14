@@ -26,6 +26,8 @@ export const API_ROUTE_PATTERNS = {
   businesses: "/v1/businesses",
   business: "/v1/businesses/:businessId",
   businessLogo: "/v1/businesses/:businessId/logo",
+  businessDailyReset: "/v1/businesses/:businessId/daily-reset",
+  businessVisits: "/v1/businesses/:businessId/visits",
 
   businessMenu: "/v1/businesses/:businessId/menu",
   categories: "/v1/businesses/:businessId/categories",
@@ -35,6 +37,7 @@ export const API_ROUTE_PATTERNS = {
   dishes: "/v1/businesses/:businessId/dishes",
   dish: "/v1/businesses/:businessId/dishes/:dishId",
   dishImage: "/v1/businesses/:businessId/dishes/:dishId/image",
+  dishDuplicate: "/v1/businesses/:businessId/dishes/:dishId/duplicate",
 
   qrDesign: "/v1/businesses/:businessId/qr-design",
 
@@ -42,9 +45,20 @@ export const API_ROUTE_PATTERNS = {
   upload: "/v1/uploads/:ticket",
 
   publicMenu: "/v1/public/menus/:slug",
+  publicMenuVisits: "/v1/public/menus/:slug/visits",
 } as const;
 
 export type ApiRouteName = keyof typeof API_ROUTE_PATTERNS;
+
+/**
+ * Rutas de la WEB que llama la API (webhooks). Mismo secreto que en sentido contrario:
+ * cabecera `X-Internal-Key` con `API_INTERNAL_SECRET`.
+ * - `menuRevalidation`: `POST` con `MenuRevalidationRequest` (`schemas/webhooks.ts`); la web
+ *   revalida la etiqueta `menu:<business_id>` de cada negocio y responde 2xx.
+ */
+export const WEB_WEBHOOK_PATHS = {
+  menuRevalidation: "/api/revalidate",
+} as const;
 
 type ParamNames<P extends string> = P extends `${string}:${infer Param}/${infer Rest}`
   ? Param | ParamNames<Rest>
@@ -91,6 +105,12 @@ export const apiRoutes = {
   businesses: () => p.businesses,
   business: (businessId: string) => buildPath(p.business, { businessId }),
   businessLogo: (businessId: string) => buildPath(p.businessLogo, { businessId }),
+  businessDailyReset: (businessId: string) => buildPath(p.businessDailyReset, { businessId }),
+  /** Sin `month`, el mes en curso (Madrid). */
+  businessVisits: (businessId: string, query: { month?: string } = {}) => {
+    const path = buildPath(p.businessVisits, { businessId });
+    return query.month ? `${path}?month=${encodeURIComponent(query.month)}` : path;
+  },
 
   businessMenu: (businessId: string) => buildPath(p.businessMenu, { businessId }),
   categories: (businessId: string) => buildPath(p.categories, { businessId }),
@@ -101,6 +121,7 @@ export const apiRoutes = {
   dishes: (businessId: string) => buildPath(p.dishes, { businessId }),
   dish: (businessId: string, dishId: string) => buildPath(p.dish, { businessId, dishId }),
   dishImage: (businessId: string, dishId: string) => buildPath(p.dishImage, { businessId, dishId }),
+  dishDuplicate: (businessId: string, dishId: string) => buildPath(p.dishDuplicate, { businessId, dishId }),
 
   qrDesign: (businessId: string) => buildPath(p.qrDesign, { businessId }),
 
@@ -108,4 +129,5 @@ export const apiRoutes = {
   upload: (ticket: string) => buildPath(p.upload, { ticket }),
 
   publicMenu: (slug: string) => buildPath(p.publicMenu, { slug }),
+  publicMenuVisits: (slug: string) => buildPath(p.publicMenuVisits, { slug }),
 } as const;

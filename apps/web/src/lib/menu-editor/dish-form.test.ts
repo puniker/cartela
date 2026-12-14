@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   allergenCountLabel,
   dishToFormValues,
+  errorFieldLabel,
+  errorSummaryTitle,
   firstErrorKey,
+  missingDataLabel,
+  orderedErrorKeys,
   normalizeDishFormValues,
   validateDishForm,
   type DishFormValues,
@@ -127,6 +131,7 @@ describe("dishToFormValues", () => {
       price: 12.5,
       imagePath: null,
       isAvailable: false,
+      soldOutAt: null,
       translations: { es: { name: "Pulpo" } },
       allergens: ["molluscs"],
     };
@@ -159,6 +164,7 @@ describe("idiomas inactivos", () => {
     price: 9.5,
     imagePath: null,
     isAvailable: true,
+    soldOutAt: null,
     translations: {
       es: { name: "Croquetas", description: "Caseras" },
       en: { name: "Croquettes" },
@@ -199,5 +205,22 @@ describe("idiomas inactivos", () => {
   it("guardar sin tocar nada no cambia ninguna traducción", () => {
     const result = validateDishForm(dishToFormValues(dish, CATEGORY));
     expect(result.ok && result.data.translations).toEqual(dish.translations);
+  });
+});
+
+describe("resumen de errores", () => {
+  it("nombra los campos en castellano y en el orden del formulario", () => {
+    expect(errorFieldLabel("es.name")).toBe("Nombre en castellano");
+    expect(errorFieldLabel("fr.description")).toBe("Descripción en francés");
+    expect(errorFieldLabel("price")).toBe("Precio");
+    expect(errorFieldLabel("otro")).toBe("otro");
+    expect(orderedErrorKeys({ price: "x", "en.name": "y", "es.name": "z" })).toEqual(["es.name", "price", "en.name"]);
+  });
+
+  it("cuenta los campos y datos que faltan", () => {
+    expect(errorSummaryTitle(1)).toBe("Revisa 1 campo para guardar el plato");
+    expect(errorSummaryTitle(2)).toBe("Revisa 2 campos para guardar el plato");
+    expect(missingDataLabel(1)).toBe("Falta 1 dato para poder guardar");
+    expect(missingDataLabel(2)).toBe("Faltan 2 datos para poder guardar");
   });
 });

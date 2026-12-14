@@ -11,7 +11,7 @@ export default function MenuEditorError({ retry }: { error: unknown; retry: () =
       <StatusAlert tone="error" title="No hemos podido cargar la carta">
         Comprueba la conexión e inténtalo otra vez.
       </StatusAlert>
-      <Button variant="outline" onClick={() => retry()}>
+      <Button variant="secondary" onClick={() => retry()}>
         <RotateCwIcon aria-hidden="true" />
         Reintentar
       </Button>

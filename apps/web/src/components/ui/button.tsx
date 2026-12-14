@@ -3,31 +3,41 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
+/*
+ * Botón de «02 · Sistema» (Cartela v4): 48 px de alto, radio r-md, Hanken 16/700, icono de 20 px.
+ * Variantes del diseño: primario (`default`), secundario (`secondary`, = `outline`), fantasma
+ * (`ghost`), peligro (`destructive`), acento (`accent`) y, para botones de icono, `neutral`
+ * (blanco con borde fino) o `default` (primario) con `size="icon"`.
+ * Foco: anillo opaco de 3 px en `--ring` separado 2 px (se ve también sobre el primario).
+ */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-base font-bold whitespace-nowrap transition-[color,background-color,border-color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "border-[1.5px] border-border-strong bg-card text-foreground hover:bg-muted",
+        outline:
+          "border-[1.5px] border-border-strong bg-card text-foreground hover:bg-muted",
+        neutral:
+          "border border-border bg-card text-foreground hover:bg-muted",
+        ghost: "text-primary hover:bg-primary-soft hover:text-on-primary-soft",
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        accent:
+          "bg-brand-accent text-on-brand-accent hover:bg-brand-accent/85",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-11 px-4 py-2 md:h-9 has-[>svg]:px-3",
-        xs: "h-11 gap-1 rounded-md px-2 text-xs md:h-6 has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-11 gap-1.5 md:h-8 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-12 rounded-md md:h-10 px-6 has-[>svg]:px-4",
-        icon: "size-11 md:size-9",
-        "icon-xs": "size-11 rounded-md md:size-6 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-11 md:size-8",
-        "icon-lg": "size-12 md:size-10",
+        default: "h-12 px-5 has-[>svg]:px-4",
+        sm: "h-11 gap-1.5 px-4 text-[15px] has-[>svg]:px-3.5 md:h-10",
+        xs: "h-11 gap-1 rounded-sm px-3 text-sm md:h-8 has-[>svg]:px-2.5 [&_svg:not([class*='size-'])]:size-4",
+        lg: "h-14 px-6 text-lg has-[>svg]:px-5",
+        icon: "size-11",
+        "icon-xs": "size-11 rounded-sm md:size-8 [&_svg:not([class*='size-'])]:size-4",
+        "icon-sm": "size-11 md:size-9 [&_svg:not([class*='size-'])]:size-4",
+        "icon-lg": "size-12",
       },
     },
     defaultVariants: {

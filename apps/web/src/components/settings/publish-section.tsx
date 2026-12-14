@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsSection } from "./settings-section";
 import { useSettingsSave } from "./use-settings-save";
 
-/** Publicar u ocultar la carta. Se guarda al momento (es reversible). */
+/** «Publicación» (Pencil euAYZ): publicar u ocultar la carta. Se guarda al momento (es reversible). */
 export function PublishSection({ businessId, isPublished }: { businessId: string; isPublished: boolean }) {
   const [published, setPublished] = useState(isPublished);
   const { pending, state, save } = useSettingsSave(businessId);
@@ -25,30 +25,30 @@ export function PublishSection({ businessId, isPublished }: { businessId: string
   }
 
   return (
-    <SettingsSection
-      id="ajustes-publicacion"
-      title="Publicación"
-      description="Oculta la carta mientras la preparas o si el local cierra una temporada."
-      state={state}
-    >
-      <div className="flex min-h-11 items-center justify-between gap-4 rounded-lg border p-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p id="ajustes-publicada" className="text-sm font-medium leading-none">
-            Carta publicada
-          </p>
-          <p id="ajustes-publicada-ayuda" className="text-sm text-muted-foreground">
-            {published
-              ? "Sí: cualquiera con el QR o el enlace puede verla."
-              : "No: quien escanee el QR verá un aviso de que la carta no está disponible."}
-          </p>
+    <SettingsSection id="ajustes-publicacion" title="Publicación" state={state}>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p id="ajustes-publicada" className="text-[15px] font-bold">
+              Carta publicada
+            </p>
+            <p id="ajustes-publicada-ayuda" className="text-sm text-muted-foreground">
+              {published
+                ? "Cualquiera con el QR o el enlace puede verla."
+                : "Oculta: quien escanee el QR verá un aviso de que la carta no está disponible."}
+            </p>
+          </div>
+          <Switch
+            checked={published}
+            onCheckedChange={change}
+            disabled={pending}
+            aria-labelledby="ajustes-publicada"
+            aria-describedby="ajustes-publicada-ayuda"
+          />
         </div>
-        <Switch
-          checked={published}
-          onCheckedChange={change}
-          disabled={pending}
-          aria-labelledby="ajustes-publicada"
-          aria-describedby="ajustes-publicada-ayuda"
-        />
+        <p className="text-[13px] text-muted-foreground">
+          Ocúltala mientras la preparas o si cerráis una temporada. Quien escanee verá un aviso amable.
+        </p>
       </div>
     </SettingsSection>
   );

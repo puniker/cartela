@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ALLERGEN_CODES, APP_LANGUAGES } from "@cartela/shared";
+import { ALLERGEN_CODES, APP_LANGUAGES, DEFAULT_TEMPLATE_ID } from "@cartela/shared";
 
 import { call, createBusiness, createTestApp, registerUser, type TestApp } from "../helpers/test-app";
 
@@ -57,6 +57,7 @@ describe("carta pública y catálogos", () => {
     ids.ensalada = await dish(ids.entrantes, "Ensalada", { price: null, allergen_codes: ["mustard"] });
     ids.flan = await dish(ids.postres, "Flan", { allergen_codes: ["eggs", "milk"] });
     ids.escondido = await dish(ids.oculta, "Escondido");
+    ids.escondidoAgotado = await dish(ids.oculta, "Escondido agotado", { is_available: false });
 
     // Ensalada antes que Croquetas.
     await call(t, "PUT", `/v1/businesses/${business.id}/categories/${ids.entrantes}/dishes/order`, {
@@ -69,7 +70,7 @@ describe("carta pública y catálogos", () => {
     await t.close();
   });
 
-  it("devuelve la forma exacta de get_public_menu: solo visible/disponible, ordenado y sin datos internos", async () => {
+  it("devuelve la forma exacta: categorías visibles con agotados (is_available), ordenado y sin datos internos", async () => {
     expect(await publicMenu("qa-test-n1")).toEqual({
       status: "ok",
       business: {
@@ -78,7 +79,7 @@ describe("carta pública y catálogos", () => {
         slug: "qa-test-n1",
         logo_path: null,
         location: null,
-        template_id: "clasica",
+        template_id: "mantel",
         primary_color: "#1F4E79",
         accent_color: null,
         background_color: null,
@@ -99,6 +100,7 @@ describe("carta pública y catálogos", () => {
               image_path: null,
               translations: { es: { name: "Ensalada" } },
               allergens: ["mustard"],
+              is_available: true,
             },
             {
               id: ids.croquetas,
@@ -107,6 +109,16 @@ describe("carta pública y catálogos", () => {
               image_path: null,
               translations: { es: { name: "Croquetas", description: "De jamón" }, en: { name: "Croquettes", description: "Ham" } },
               allergens: ["gluten", "eggs", "milk"],
+              is_available: true,
+            },
+            {
+              id: ids.agotado,
+              position: 2,
+              price: 5,
+              image_path: null,
+              translations: { es: { name: "Agotado" } },
+              allergens: [],
+              is_available: false,
             },
           ],
         },
@@ -122,6 +134,7 @@ describe("carta pública y catálogos", () => {
               image_path: null,
               translations: { es: { name: "Flan" } },
               allergens: ["eggs", "milk"],
+              is_available: true,
             },
           ],
         },
@@ -181,11 +194,25 @@ describe("carta pública y catálogos", () => {
     });
   });
 
-  it("un cambio de disponibilidad se ve al momento", async () => {
+  it("agotados: siguen en la carta con is_available false y sin sold_out_at; al reponer vuelven a true", async () => {
+    type Menu = { categories: { id: string; dishes: Record<string, unknown>[] }[] };
+    const flan = async () => ((await publicMenu("qa-test-n1")) as Menu).categories.find((c) => c.id === ids.postres)?.dishes;
+
     await call(t, "PATCH", `/v1/businesses/${business.id}/dishes/${ids.flan}`, { token, body: { is_available: false } });
-    const menu = (await publicMenu("qa-test-n1")) as { categories: { id: string; dishes: unknown[] }[] };
-    expect(menu.categories.find((c) => c.id === ids.postres)?.dishes).toEqual([]);
+    const soldOut = await flan();
+    expect(soldOut).toEqual([expect.objectContaining({ id: ids.flan, is_available: false })]);
+    expect(soldOut?.[0]).not.toHaveProperty("sold_out_at");
+
     await call(t, "PATCH", `/v1/businesses/${business.id}/dishes/${ids.flan}`, { token, body: { is_available: true } });
+    expect(await flan()).toEqual([expect.objectContaining({ id: ids.flan, is_available: true })]);
+  });
+
+  it("los platos de categorías ocultas no salen, tampoco los agotados", async () => {
+    const menu = (await publicMenu("qa-test-n1")) as { categories: { id: string; dishes: { id: string }[] }[] };
+    expect(menu.categories.map((category) => category.id)).not.toContain(ids.oculta);
+    const dishIds = menu.categories.flatMap((category) => category.dishes.map((d) => d.id));
+    expect(dishIds).not.toContain(ids.escondido);
+    expect(dishIds).not.toContain(ids.escondidoAgotado);
   });
 
   it("cambio de slug: el antiguo redirige, el nuevo sirve la carta, la vuelta atrás encadena bien", async () => {
@@ -198,29 +225,59 @@ describe("carta pública y catálogos", () => {
     expect(await publicMenu("qa-test-n1-b")).toEqual({ status: "redirect", redirect_slug: "qa-test-n1" });
   });
 
-  it("negocio no publicado → not_found, también por su slug antiguo; al publicar vuelve", async () => {
+  it("carta oculta → unpublished solo con los datos mínimos del local; al publicar vuelve", async () => {
+    await patchBusiness({ is_published: false, primary_color: "#B5651D", enabled_languages: ["es", "eu"], default_language: "eu" });
+    const expected = {
+      status: "unpublished",
+      business: { id: business.id, name: "Bar Público", logo_path: null, primary_color: "#B5651D", default_language: "eu" },
+    };
+    expect(await publicMenu("qa-test-n1")).toEqual(expected);
+    expect(await publicMenu("QA-Test-N1")).toEqual(expected);
+
+    await patchBusiness({ is_published: true, primary_color: "#1F4E79", enabled_languages: ["es", "en"], default_language: "es" });
+    expect((await publicMenu("qa-test-n1")).status).toBe("ok");
+  });
+
+  it("carta oculta: su slug antiguo sigue siendo not_found (solo redirigen los publicados)", async () => {
     await patchBusiness({ is_published: false });
-    expect(await publicMenu("qa-test-n1")).toEqual({ status: "not_found" });
     expect(await publicMenu("qa-test-n1-b")).toEqual({ status: "not_found" });
     await patchBusiness({ is_published: true });
-    expect((await publicMenu("qa-test-n1")).status).toBe("ok");
+    expect(await publicMenu("qa-test-n1-b")).toEqual({ status: "redirect", redirect_slug: "qa-test-n1" });
+  });
+
+  it("un negocio inexistente sigue siendo not_found aunque haya cartas ocultas", async () => {
+    const other = await createBusiness(t, token, "qa-test-oculto", "Bar Oculto");
+    await call(t, "PATCH", `/v1/businesses/${other.id}`, { token, body: { is_published: false } });
+    expect((await publicMenu("qa-test-oculto")).status).toBe("unpublished");
+    expect(await publicMenu("qa-test-no-existe")).toEqual({ status: "not_found" });
   });
 
   it("no necesita sesión pero sí internal key", async () => {
     expect((await call(t, "GET", "/v1/public/menus/qa-test-n1", { internalKey: null })).statusCode).toBe(403);
   });
 
-  it("catálogo de plantillas: 5, por posición, 2 premium", async () => {
-    const templates = (await call(t, "GET", "/v1/catalog/templates")).json() as { id: string; is_premium: boolean; position: number }[];
-    expect(templates.map((template) => template.id)).toEqual(["clasica", "moderna", "minimal", "pizarra", "terraza"]);
-    expect(templates.filter((template) => template.is_premium).map((template) => template.id)).toEqual(["pizarra", "terraza"]);
-    expect(templates[0]).toEqual({
-      id: "clasica",
-      name: "Clásica",
-      description: "Sobria y elegante, con tipografía serif y mucho aire.",
-      is_premium: false,
-      position: 1,
-    });
+  it("catálogo de plantillas (V5): mantel, noche y manana gratuitas; 4 premium; por posición", async () => {
+    const templates = (await call(t, "GET", "/v1/catalog/templates")).json() as {
+      id: string;
+      name: string;
+      description: string | null;
+      is_premium: boolean;
+      position: number;
+    }[];
+
+    const positions = templates.map((template) => template.position);
+    for (let i = 1; i < positions.length; i++) expect(positions[i]).toBeGreaterThan(positions[i - 1]!);
+
+    expect(templates).toEqual([
+      { id: "mantel", name: "Mantel", description: "Restaurante", is_premium: false, position: 1 },
+      { id: "noche", name: "Noche", description: "Bar de copas", is_premium: false, position: 2 },
+      { id: "manana", name: "Mañana", description: "Cafetería y zumos", is_premium: false, position: 3 },
+      { id: "pizarra", name: "Pizarra", description: "Taberna", is_premium: true, position: 4 },
+      { id: "terraza", name: "Terraza", description: "Chiringuito", is_premium: true, position: 5 },
+      { id: "vermut", name: "Vermut", description: "Bar de barrio", is_premium: true, position: 6 },
+      { id: "mercado", name: "Mercado", description: "Casa de comidas", is_premium: true, position: 7 },
+    ]);
+    expect(templates.find((template) => template.id === DEFAULT_TEMPLATE_ID)?.is_premium).toBe(false);
   });
 
   it("catálogo de alérgenos: los 14 de la UE en orden oficial con los 8 idiomas", async () => {

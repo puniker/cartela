@@ -5,9 +5,18 @@
 import type { MenuFont } from "@cartela/shared/business";
 import type { BusinessSummary } from "@cartela/shared/schemas";
 
-import { DEFAULT_PRIMARY, normalizeOptionalHex, type MenuTemplateId } from "@/lib/menu-colors";
-import { toMenuFont, TEMPLATE_HEADING_FONT } from "@/lib/public-menu/template";
+import { getLogoUrl } from "@/lib/api/files";
+import { DEFAULT_PRIMARY, normalizeOptionalHex } from "@/lib/menu-colors";
+import {
+  defaultMenuFont,
+  MENU_TEMPLATE_MANIFESTS,
+  resolveMenuTemplate,
+  toMenuFont,
+  type MenuTemplateId,
+} from "@/lib/public-menu/template";
 import type { BusinessSettingsPatch } from "@/lib/settings/validation";
+
+import type { DesignPreviewDraft } from "./preview-protocol";
 
 /** Valores del diseño que van por `PATCH /v1/businesses/:id`. `null` = automático. */
 export type DesignValues = {
@@ -17,9 +26,6 @@ export type DesignValues = {
   background: string | null;
   font: MenuFont | null;
 };
-
-/** Logo en el borrador: se sube (o se quita) al guardar, no al elegirlo (§9.6). */
-export type LogoDraft = { kind: "keep" } | { kind: "new"; file: File; url: string } | { kind: "remove" };
 
 /** Valores guardados del negocio, normalizados (colores en mayúsculas; inválidos → automático). */
 export function designValuesFrom(
@@ -31,6 +37,27 @@ export function designValuesFrom(
     accent: normalizeOptionalHex(business.accent_color),
     background: normalizeOptionalHex(business.background_color),
     font: toMenuFont(business.font_family),
+  };
+}
+
+/**
+ * Borrador de la vista previa = diseño GUARDADO del negocio («Ver como cliente»: la carta tal cual
+ * está publicada). Plantilla sin implementar → la de respaldo, como en la carta pública.
+ */
+export function savedDesignDraft(
+  business: Pick<
+    BusinessSummary,
+    "template_id" | "primary_color" | "accent_color" | "background_color" | "font_family" | "logo_path"
+  >,
+): DesignPreviewDraft {
+  const values = designValuesFrom(business);
+  return {
+    template: resolveMenuTemplate(values.template),
+    primary: values.primary,
+    accent: values.accent,
+    background: values.background,
+    font: values.font,
+    logoUrl: getLogoUrl(business.logo_path),
   };
 }
 
@@ -52,71 +79,99 @@ export function designPatch(
   return patch;
 }
 
-/** El borrador difiere de lo guardado (incluido el logo). */
-export function isDesignDirty(
-  draft: DesignValues,
-  saved: DesignValues,
-  logo: LogoDraft,
-  options: { includeTemplate: boolean },
-): boolean {
-  return logo.kind !== "keep" || Object.keys(designPatch(draft, saved, options)).length > 0;
+/** El borrador difiere de lo guardado. */
+export function isDesignDirty(draft: DesignValues, saved: DesignValues, options: { includeTemplate: boolean }): boolean {
+  return Object.keys(designPatch(draft, saved, options)).length > 0;
 }
 
-/** Nombre de cada plantilla gratuita si no hay catálogo (el catálogo de la API manda). */
-export const TEMPLATE_NAMES: Record<MenuTemplateId, string> = {
-  clasica: "Clásica",
-  moderna: "Moderna",
-  minimal: "Minimal",
-};
+/** Une una lista en castellano: «A», «A y B», «A, B y C». */
+export function joinWithAnd(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
 
-/** Opción de tipografía en el selector: `auto` ↔ `null` al guardar. */
-export type FontChoice = "auto" | MenuFont;
+/**
+ * Texto de la barra «Publicar diseño» (Pencil): qué ha cambiado y que los clientes aún ven lo
+ * anterior. `null` sin cambios. Los tres colores cuentan como «el color».
+ */
+export function changeSummary(
+  draft: DesignValues,
+  saved: DesignValues,
+  options: { includeTemplate: boolean },
+): string | null {
+  const patch = designPatch(draft, saved, options);
+  const parts: string[] = [];
+  if (patch.template_id !== undefined) parts.push("la plantilla");
+  if (patch.primary_color !== undefined || patch.accent_color !== undefined || patch.background_color !== undefined) {
+    parts.push("el color");
+  }
+  if (patch.font_family !== undefined) parts.push("la letra de los títulos");
+  if (parts.length === 0) return null;
+  return `Has cambiado ${joinWithAnd(parts)}. Tus clientes aún ven el diseño anterior.`;
+}
 
-export const FONT_OPTIONS: readonly { value: FontChoice; name: string; line?: string }[] = [
-  { value: "auto", name: "Según la plantilla" },
-  { value: "serif", name: "Serif", line: "Clásica y elegante." },
-  { value: "sans", name: "Sans", line: "Limpia y actual." },
-  { value: "rounded", name: "Redondeada", line: "Cercana y desenfadada." },
+/**
+ * Texto de la barra inferior mientras se mira una plantilla «Próximamente» (spec rediseno-v4 D6).
+ * La vista previa no la pinta (aún no está diseñada): muestra un aviso, así que no se dice «con tu
+ * carta» como en el diseño.
+ */
+export function comingSoonBarText(viewingName: string, inUseName: string): string {
+  return `Estás viendo ${viewingName}. Aún no se puede aplicar: tus clientes siguen viendo ${inUseName}.`;
+}
+
+/** Nombre de cada plantilla implementada si no hay catálogo (el catálogo de la API manda). Sale de los manifiestos. */
+export const TEMPLATE_NAMES: Record<MenuTemplateId, string> = Object.fromEntries(
+  MENU_TEMPLATE_MANIFESTS.map((m) => [m.id, m.name]),
+) as Record<MenuTemplateId, string>;
+
+/**
+ * Letra de los títulos (spec rediseno-v4 D7): Clásica / Moderna / Redondeada = `font_family`
+ * `serif` / `sans` / `rounded`. Cada plantilla las pinta con sus tipos. `null` (automático) = la
+ * de la plantilla: en el selector se marca esa, sin guardarla.
+ */
+export const FONT_OPTIONS: readonly { value: MenuFont; name: string }[] = [
+  { value: "serif", name: "Clásica" },
+  { value: "sans", name: "Moderna" },
+  { value: "rounded", name: "Redondeada" },
 ];
 
-/** Nombre corto de cada tipografía en «Ahora: Serif (Clásica)». */
-export const FONT_SHORT_NAMES: Record<MenuFont, string> = { serif: "Serif", sans: "Sans", rounded: "Redondeada" };
+/** Nombre visible de cada letra. */
+export const FONT_NAMES: Record<MenuFont, string> = { serif: "Clásica", sans: "Moderna", rounded: "Redondeada" };
 
-/** Clase de Tailwind de cada tipografía (muestras del selector). */
+/** Clase de Tailwind de cada letra (muestras «Croquetas» del selector). */
 export const FONT_CLASSES: Record<MenuFont, string> = {
   serif: "font-serif",
   sans: "font-sans",
   rounded: "font-rounded",
 };
 
-export function fontChoiceOf(font: MenuFont | null): FontChoice {
-  return font ?? "auto";
+/** Letra marcada en el selector: la elegida o, en automático, la de la plantilla. */
+export function shownFont(font: MenuFont | null, template: MenuTemplateId): MenuFont {
+  return font ?? defaultMenuFont(template);
 }
 
-export function fontFromChoice(choice: string): MenuFont | null {
-  return choice === "auto" ? null : toMenuFont(choice);
-}
-
-/** «Ahora: Serif (Clásica)»: la tipografía que da la plantilla en automático. */
+/** Línea de ayuda en automático: «Automático: la letra de Mantel (Clásica).» */
 export function autoFontLine(template: MenuTemplateId, templateName: string): string {
-  return `Ahora: ${FONT_SHORT_NAMES[TEMPLATE_HEADING_FONT[template]]} (${templateName})`;
+  return `Automático: la letra de ${templateName} (${FONT_NAMES[defaultMenuFont(template)]}).`;
 }
 
-/** Descripción accesible de la vista previa (§9.7), tras «Vista previa». */
+/**
+ * Descripción accesible de la vista previa (§9.7), tras «Vista previa». La vista previa es la
+ * carta real (o la de ejemplo, que el panel avisa con texto visible) con el borrador.
+ */
 export function previewSummary(input: {
   templateName: string;
   primary: string;
   accent: string | null;
   background: string | null;
   font: MenuFont | null;
-  theme: "light" | "dark";
   hasLogo: boolean;
 }): string {
-  const fontName = FONT_OPTIONS.find((o) => o.value === fontChoiceOf(input.font))?.name ?? "";
+  const fontName = input.font ? FONT_NAMES[input.font] : "la de la plantilla";
   return (
-    `: plantilla ${input.templateName}, color principal ${input.primary}, ` +
+    `: plantilla ${input.templateName}, color del local ${input.primary}, ` +
     `acento ${input.accent ?? "automático"}, fondo ${input.background ?? "automático"}, ` +
-    `tipografía ${fontName}, tema ${input.theme === "dark" ? "oscuro" : "claro"}${input.hasLogo ? ", con logo" : ""}. ` +
-    "Es una muestra; la carta real usa tus categorías y platos."
+    `letra ${fontName}${input.hasLogo ? ", con logo" : ""}. ` +
+    "Es tu carta con los cambios sin guardar, dentro de un móvil."
   );
 }

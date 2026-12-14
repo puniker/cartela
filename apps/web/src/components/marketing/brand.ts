@@ -4,8 +4,5 @@
  */
 export const PRODUCT_NAME = "Cartela";
 
-/** Frase del pie (design/landing.md §6). */
-export const PRODUCT_TAGLINE = "Carta digital para la hostelería independiente.";
-
-/** Año del copyright. Constante a propósito: con `cacheComponents` no se usa `new Date()` en el render. */
-export const COPYRIGHT_YEAR = 2026;
+/** Frase del pie (diseño 03 · Landing, «Pie»). */
+export const PRODUCT_TAGLINE = "Cartas digitales para bares y restaurantes. Hecho en España.";

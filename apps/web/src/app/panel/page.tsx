@@ -1,166 +1,132 @@
-import { BASE_LANGUAGE } from "@cartela/shared/languages";
-import { ChevronRightIcon, ExternalLinkIcon, QrCodeIcon } from "lucide-react";
+import { EyeIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import QRCode from "qrcode";
+import { connection } from "next/server";
 
-import { CopyButton } from "@/components/common/copy-button";
 import { StatusAlert } from "@/components/common/status-alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { NOTICE_MESSAGES } from "@/lib/auth/constants";
 import { requireCurrentBusiness } from "@/lib/auth/session";
-import { LANGUAGES } from "@/lib/i18n/languages";
+import { CUSTOMER_PREVIEW_PATH } from "@/lib/design/customer-preview";
+import { enabledLanguages } from "@/lib/menu-editor/languages";
+import { mapMenuRows } from "@/lib/menu-editor/map-rows";
+import { newDishHref } from "@/lib/menu-editor/routes";
+import { formatLongDate, greetingFor } from "@/lib/menu-editor/time";
+import { getBusinessMenu } from "@/lib/menu/queries";
 import { firstParam } from "@/lib/navigation";
-import { getMenuPublicUrl } from "@/lib/qr";
-import { QR_OPTIONS } from "@/lib/qr-design/matrix";
+import { getMenuPublicUrl, getMenuQrUrl } from "@/lib/qr";
+import { getVisitStatsOrNull } from "@/lib/visits/data";
 
-import { NAV_ICONS, navItemsFor } from "./_components/nav-items";
+import { BusinessAvatar } from "./_components/business-avatar";
+import { HomeMenuCard } from "./_components/home-menu-card";
+import { HomeSoldOut } from "./_components/home-sold-out";
+import { HomeTranslations, HomeTranslationsTile } from "./_components/home-translations";
+import { HomeVisitsCard, HomeVisitsTile } from "./_components/home-visits";
+import { PageHeader } from "./_components/page-header";
+import { loadPanelQr } from "./_components/panel-qr";
 
-export const metadata: Metadata = { title: "Panel", robots: { index: false } };
+export const metadata: Metadata = { title: "Inicio", robots: { index: false } };
 
 export const instant = false;
 
-const SHORTCUT_TEXT: Record<string, string> = {
-  "/panel/carta": "Categorías, platos, precios, alérgenos y traducciones.",
-  "/panel/diseno": "Plantilla, colores, tipografía y logo de tu carta.",
-  "/panel/qr": "Descarga el QR o imprime la hoja para las mesas.",
-  "/panel/idiomas": "Idiomas activos de la carta y estado de las traducciones.",
-  "/panel/ajustes": "Nombre, ubicación, dirección de la carta y publicación.",
-};
-
+/**
+ * Inicio del panel (diseño dipJ4 en escritorio y CsGdd en móvil, spec rediseno-v4 D4 y
+ * specs/visitas §7.2): saludo con la fecha, «¿Se ha acabado algo?» (agotados y reinicio diario),
+ * traducciones pendientes, «Tu carta» y «Visitas a tu carta». En móvil, Visitas y Traducciones
+ * van en una rejilla de dos tarjetas pequeñas. Si la API de visitas falla, sin esa tarjeta.
+ */
 export default async function PanelHomePage({ searchParams }: PageProps<"/panel">) {
   const current = await requireCurrentBusiness("/panel");
-  const notice = NOTICE_MESSAGES[firstParam((await searchParams).aviso) ?? ""];
   const { business } = current;
   const publicUrl = getMenuPublicUrl(business.slug);
-  const qrSvg = await QRCode.toString(publicUrl, { ...QR_OPTIONS, type: "svg" });
-  const qrSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`;
-  const shortcuts = navItemsFor(current.isAdmin).filter((item) => item.href !== "/panel");
-  const languages = LANGUAGES.filter(
-    (lang) => lang.code === BASE_LANGUAGE || business.enabled_languages.includes(lang.code),
-  );
+  const [menu, qr, visits, params] = await Promise.all([
+    getBusinessMenu(business.id),
+    loadPanelQr(business, getMenuQrUrl(business.slug)),
+    getVisitStatsOrNull(business.id),
+    searchParams,
+  ]);
+  const notice = NOTICE_MESSAGES[firstParam(params.aviso) ?? ""];
+  const categories = mapMenuRows(menu.categories, menu.dishes);
+  const dishes = categories.flatMap((c) => c.dishes);
+  const firstCategoryId = categories[0]?.id ?? null;
+  const languages = enabledLanguages(business.enabled_languages);
+
+  // Hora de la petición (saludo, fecha y «agotado desde las…»), siempre en hora de Madrid.
+  await connection();
+  const now = new Date();
+  const greeting = greetingFor(now);
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Resumen</h1>
-        <p className="text-sm text-muted-foreground">
-          {current.isAdmin
-            ? "Desde aquí gestionas la carta de tu local."
-            : "Eres parte del personal: puedes editar la carta y la disponibilidad de los platos."}
-        </p>
+      {/* Móvil: el local en la cabecera (diseño CsGdd). */}
+      <div className="flex items-center gap-3 md:hidden">
+        <h1 className="sr-only">{greeting}</h1>
+        <BusinessAvatar
+          business={{ name: business.name, logoPath: business.logo_path, primaryColor: business.primary_color }}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-base font-bold">{business.name}</span>
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className={business.is_published ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-control-off"}
+            />
+            {business.is_published ? "Carta publicada" : "Carta oculta"}
+          </span>
+        </div>
+        <Button asChild variant="neutral" size="icon-lg">
+          <Link href={CUSTOMER_PREVIEW_PATH} aria-label="Ver la carta como cliente">
+            <EyeIcon aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
+
+      <PageHeader
+        className="max-md:hidden"
+        title={greeting}
+        description={`${formatLongDate(now)} · ${business.name}`}
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link href={CUSTOMER_PREVIEW_PATH}>
+                <EyeIcon aria-hidden="true" />
+                Ver carta<span className="sr-only"> como cliente</span>
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href={firstCategoryId ? newDishHref(firstCategoryId) : "/panel/carta"}>
+                <PlusIcon aria-hidden="true" />
+                Añadir plato
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       {notice ? <StatusAlert tone="success">{notice}</StatusAlert> : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>
-              <h2>Tu carta pública</h2>
-            </CardTitle>
-            <CardDescription className="font-mono break-all">{publicUrl}</CardDescription>
-            <CardAction>
-              {business.is_published ? (
-                <Badge variant="success">Publicada</Badge>
-              ) : (
-                <Badge variant="secondary">Oculta</Badge>
-              )}
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-6 sm:flex-row sm:items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element -- SVG generado en el servidor */}
-            <img
-              src={qrSrc}
-              alt={`Código QR que abre la carta de ${business.name}`}
-              width={144}
-              height={144}
-              className="size-36 shrink-0 self-center rounded-lg border bg-white p-1"
-            />
-            <div className="flex min-w-0 flex-col gap-3">
-              <p className="text-sm text-muted-foreground">
-                {business.is_published
-                  ? "Cualquiera con el QR o el enlace puede verla."
-                  : "Está oculta: nadie puede verla hasta que se vuelva a publicar."}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link href={publicUrl} target="_blank" rel="noopener">
-                    <ExternalLinkIcon aria-hidden="true" />
-                    Ver carta<span className="sr-only"> (se abre en una pestaña nueva)</span>
-                  </Link>
-                </Button>
-                <CopyButton value={publicUrl} label="Copiar enlace" />
-                <Button asChild variant="outline">
-                  <Link href="/panel/qr">
-                    <QrCodeIcon aria-hidden="true" />
-                    Descargar o imprimir QR
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardDescription>Idiomas de la carta</CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums">{languages.length}</CardTitle>
-            <CardAction>
-              <Badge variant="outline">{languages.length === 1 ? "Activo" : "Activos"}</Badge>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-wrap gap-1.5" aria-label="Idiomas activos">
-              {languages.map((lang) => (
-                <li key={lang.code}>
-                  <Badge variant="secondary">{lang.spanishName}</Badge>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-          {current.isAdmin ? (
-            <CardFooter className="mt-auto">
-              <Button asChild variant="outline" size="sm" className="w-full">
-                <Link href="/panel/idiomas">Gestionar idiomas</Link>
-              </Button>
-            </CardFooter>
-          ) : null}
-        </Card>
+      {/*
+        Rejilla de dos columnas desde lg (dipJ4): agotados | Tu carta, y debajo Traducciones |
+        Visitas, alineadas por filas. En móvil (CsGdd): agotados, las dos tarjetas pequeñas y la
+        dirección de la carta. Los bloques de cada ancho se ocultan con `md:hidden`/`max-md:hidden`
+        y no ocupan celda.
+      */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+        <HomeSoldOut
+          key={business.id}
+          businessId={business.id}
+          categories={categories}
+          dailyResetEnabled={business.daily_reset_enabled}
+          now={now.toISOString()}
+        />
+        <div className="grid grid-cols-2 gap-3 md:hidden">
+          {visits ? <HomeVisitsTile stats={visits} /> : null}
+          <HomeTranslationsTile dishes={dishes} languages={languages} className={visits ? undefined : "col-span-2"} />
+        </div>
+        <HomeMenuCard businessName={business.name} publicUrl={publicUrl} isPublished={business.is_published} qr={qr} />
+        <HomeTranslations dishes={dishes} languages={languages} />
+        {visits ? <HomeVisitsCard stats={visits} /> : null}
       </div>
-
-      <section aria-labelledby="accesos" className="flex flex-col gap-3">
-        <h2 id="accesos" className="text-lg font-semibold tracking-tight">
-          Accesos rápidos
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shortcuts.map((item) => {
-            const Icon = NAV_ICONS[item.icon];
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="group flex min-h-11 items-center gap-4 rounded-xl border bg-card p-4 text-card-foreground shadow-sm transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
-                >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-sm font-medium">{item.label}</span>
-                    <span className="text-sm text-muted-foreground">{SHORTCUT_TEXT[item.href]}</span>
-                  </span>
-                  <ChevronRightIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                  />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
     </div>
   );
 }

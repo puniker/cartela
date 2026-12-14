@@ -18,14 +18,15 @@ test.describe("Landing", () => {
     // En móvil el CTA de la cabecera está oculto: se pulsa el primero visible (cabecera o hero).
     await page.getByRole("link", { name: "Crear mi carta gratis" }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/registro$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Crea tu cuenta" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Crea tu carta gratis" })).toBeVisible();
   });
 
-  test("el CTA 'Ya tengo cuenta' lleva a /login", async ({ page }) => {
+  test("el enlace 'Entrar' de la cabecera lleva a /login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Ya tengo cuenta" }).click();
+    // En cabecera «Entrar» es visible en todos los anchos (el CTA «Crear mi carta gratis» no en móvil).
+    await page.getByRole("link", { name: "Entrar", exact: true }).filter({ visible: true }).first().click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Inicia sesión" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Entra en tu panel" })).toBeVisible();
   });
 
   test("el pie enlaza aviso legal, privacidad y cookies", async ({ page }) => {

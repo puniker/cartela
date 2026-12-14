@@ -12,6 +12,7 @@ export const TAGS = {
   uploads: "Subidas",
   publicMenu: "Carta pública",
   qr: "QR",
+  visits: "Visitas",
 } as const;
 
 const TAG_DESCRIPTIONS: Record<keyof typeof TAGS, string> = {
@@ -19,11 +20,13 @@ const TAG_DESCRIPTIONS: Record<keyof typeof TAGS, string> = {
   files: "Imágenes públicas (logos y fotos de platos).",
   auth: "Registro (abre sesión), verificación de email opcional, login, restablecer contraseña, Google y sesión.",
   catalog: "Catálogos fijos: plantillas y los 14 alérgenos de la UE.",
-  businesses: "Alta y ajustes del local (slug, plantilla, color, idiomas, logo).",
-  menu: "Categorías y platos del local (dueño y personal).",
+  businesses: "Alta y ajustes del local (slug, plantilla, color, idiomas, logo) y reinicio diario de agotados.",
+  menu: "Categorías y platos del local (dueño y personal): alta, edición, disponibilidad, duplicar, fotos y orden.",
   uploads: "Subida de imágenes en dos pasos: ticket con sesión y `PUT` directo con el ticket.",
   publicMenu: "Carta que ve el cliente al escanear el QR.",
   qr: "Diseño del QR del local (colores, estilos, título e icono): dueño y personal.",
+  visits:
+    "Aperturas de la carta pública (sin cookies ni datos personales: solo fecha y hora de Madrid, idioma del móvil y origen QR/enlace) y sus cifras agregadas por mes para el panel.",
 };
 
 /** `security` de cada tipo de ruta (requisitos en AND dentro de cada objeto). */

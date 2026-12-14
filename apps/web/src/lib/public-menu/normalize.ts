@@ -12,6 +12,7 @@ import type {
   PublicMenuCategory,
   PublicMenuDish,
   PublicMenuResult,
+  PublicMenuUnpublishedBusiness,
 } from "./types";
 
 /*
@@ -82,6 +83,21 @@ function normalizeBusiness(value: unknown): PublicMenuBusiness | null {
   };
 }
 
+/** Negocio de `unpublished`: sin id o nombre no se puede pintar (ni etiquetar) → `null`. */
+function normalizeUnpublishedBusiness(value: unknown): PublicMenuUnpublishedBusiness | null {
+  if (!isRecord(value)) return null;
+  const id = nonEmptyString(value.id);
+  const name = nonEmptyString(value.name);
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    logoPath: nonEmptyString(value.logo_path),
+    primaryColor: nonEmptyString(value.primary_color) ?? "",
+    defaultLanguage: isAppLanguage(value.default_language) ? value.default_language : BASE_LANGUAGE,
+  };
+}
+
 function normalizeDish(value: unknown): PublicMenuDish | null {
   if (!isRecord(value)) return null;
   const id = nonEmptyString(value.id);
@@ -96,6 +112,8 @@ function normalizeDish(value: unknown): PublicMenuDish | null {
     imagePath: nonEmptyString(value.image_path),
     translations: toTranslations(value.translations),
     allergens,
+    // Solo `false` explícito es agotado: un plato sin el campo (respuesta antigua) se ve disponible.
+    soldOut: value.is_available === false,
   };
 }
 
@@ -121,6 +139,12 @@ export function normalizePublicMenu(raw: unknown): PublicMenuResult {
   if (raw.status === "redirect") {
     const redirectSlug = nonEmptyString(raw.redirect_slug);
     return redirectSlug ? { status: "redirect", redirectSlug: redirectSlug.toLowerCase() } : { status: "not_found" };
+  }
+
+  // Carta oculta desde Ajustes (plan §6.5): la web pinta «Carta no disponible».
+  if (raw.status === "unpublished") {
+    const business = normalizeUnpublishedBusiness(raw.business);
+    return business ? { status: "unpublished", business } : { status: "not_found" };
   }
 
   if (raw.status !== "ok") return { status: "not_found" };

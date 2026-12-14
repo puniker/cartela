@@ -37,6 +37,8 @@ export type BusinessSummary = {
   enabled_languages: AppLanguage[];
   plan: BusinessPlan;
   is_published: boolean;
+  /** Volver a poner disponibles los platos agotados cada día a las 06:00 (Europe/Madrid). */
+  daily_reset_enabled: boolean;
 };
 
 export type Membership = { role: MemberRole; business: BusinessSummary };
@@ -95,7 +97,7 @@ export const businessIdParamsSchema = z.object({
 });
 export type BusinessIdParams = z.input<typeof businessIdParamsSchema>;
 
-/** `POST /v1/businesses`: el creador queda como `admin`; plan `free`, plantilla `clasica`. */
+/** `POST /v1/businesses`: el creador queda como `admin`; plan `free`, plantilla `DEFAULT_TEMPLATE_ID`. */
 export const createBusinessRequestSchema = z.object({
   name: businessNameSchema,
   slug: slugSchema,
@@ -126,6 +128,16 @@ export type UpdateBusinessRequest = z.input<typeof updateBusinessRequestSchema>;
 /** `PUT /v1/businesses/:businessId/logo`: la clave debe estar en `logos/{businessId}/` y existir. */
 export const setBusinessLogoRequestSchema = setImagePathRequestSchema;
 export type SetBusinessLogoRequest = z.input<typeof setBusinessLogoRequestSchema>;
+
+/**
+ * `PUT /v1/businesses/:businessId/daily-reset`: activa o desactiva el reinicio diario de
+ * agotados. Es disponibilidad de la carta: basta el permiso `menu:write` (también personal).
+ * Al activarlo, el primer reinicio es el de la próxima mañana (nunca el mismo día).
+ */
+export const setDailyResetRequestSchema = z.object({
+  daily_reset_enabled: z.boolean({ error: "validation_failed" }),
+});
+export type SetDailyResetRequest = z.input<typeof setDailyResetRequestSchema>;
 
 /**
  * `GET /v1/slugs/availability?slug=&business_id=`. El slug se evalúa en la respuesta

@@ -27,6 +27,7 @@ export function toDish(row: DishesTable, allergenCodes: AllergenCode[]): Dish {
     priceCents: row.price_cents,
     imagePath: row.image_path,
     isAvailable: toBool(row.is_available),
+    soldOutAt: row.sold_out_at,
     translations: JSON.parse(row.translations) as DishTranslations,
     allergenCodes,
     createdAt: row.created_at,
@@ -146,6 +147,7 @@ function dishColumns(changes: DishChanges): Updateable<DishesTable> {
   if (changes.priceCents !== undefined) columns.price_cents = changes.priceCents;
   if (changes.imagePath !== undefined) columns.image_path = changes.imagePath;
   if (changes.isAvailable !== undefined) columns.is_available = fromBool(changes.isAvailable);
+  if (changes.soldOutAt !== undefined) columns.sold_out_at = changes.soldOutAt;
   if (changes.translations !== undefined) columns.translations = JSON.stringify(changes.translations);
   return columns;
 }
@@ -213,6 +215,7 @@ export function createDishRepository(db: Db): DishRepository {
           price_cents: dish.priceCents,
           image_path: dish.imagePath,
           is_available: fromBool(dish.isAvailable),
+          sold_out_at: dish.soldOutAt,
           translations: JSON.stringify(dish.translations),
           created_at: dish.createdAt,
           updated_at: dish.updatedAt,
@@ -255,6 +258,25 @@ export function createDishRepository(db: Db): DishRepository {
           .where("category_id", "=", categoryId)
           .execute();
       }
+    },
+    async shiftPositionsAfter(businessId, categoryId, position, at) {
+      await db
+        .updateTable("dishes")
+        .set((eb) => ({ position: eb("position", "+", 1), updated_at: at }))
+        .where("business_id", "=", businessId)
+        .where("category_id", "=", categoryId)
+        .where("position", ">", position)
+        .execute();
+    },
+    async restoreSoldOut(businessId, soldOutBefore, at) {
+      const result = await db
+        .updateTable("dishes")
+        .set({ is_available: 1, sold_out_at: null, updated_at: at })
+        .where("business_id", "=", businessId)
+        .where("is_available", "=", 0)
+        .where((eb) => eb.or([eb("sold_out_at", "is", null), eb("sold_out_at", "<", soldOutBefore)]))
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows);
     },
     async replaceAllergens(businessId, dishId, codes) {
       await db

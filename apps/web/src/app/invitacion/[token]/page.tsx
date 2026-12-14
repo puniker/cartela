@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AuthCard } from "@/app/(auth)/_components/auth-card";
+import { AuthScreen } from "@/app/(auth)/_components/auth-screen";
+import { StatusAlert } from "@/components/common/status-alert";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -17,13 +18,14 @@ export const metadata: Metadata = {
  */
 export default function InvitationPage() {
   return (
-    <AuthCard
-      title="Las invitaciones no están disponibles todavía"
-      description="Estamos preparando la gestión del equipo. Mientras tanto, el administrador del local puede gestionar la carta desde su cuenta."
-    >
-      <Button asChild className="w-full">
-        <Link href="/login">Iniciar sesión</Link>
+    <AuthScreen title="Las invitaciones no están disponibles todavía">
+      <StatusAlert tone="info" title="Próximamente">
+        Estamos preparando la gestión del equipo. Mientras tanto, el administrador del local puede gestionar la carta
+        desde su cuenta.
+      </StatusAlert>
+      <Button asChild className="mt-auto w-full">
+        <Link href="/login">Entrar</Link>
       </Button>
-    </AuthCard>
+    </AuthScreen>
   );
 }

@@ -27,6 +27,7 @@ export function toBusinessSummary(business: Business): BusinessSummary {
     enabled_languages: [...business.enabledLanguages],
     plan: business.plan,
     is_published: business.isPublished,
+    daily_reset_enabled: business.dailyResetEnabled,
   };
 }
 
@@ -47,6 +48,7 @@ export function toDishDto(dish: Dish): DishDto {
     price: centsToEuros(dish.priceCents),
     image_path: dish.imagePath,
     is_available: dish.isAvailable,
+    sold_out_at: dish.soldOutAt,
     translations: dish.translations,
     allergen_codes: [...dish.allergenCodes],
   };

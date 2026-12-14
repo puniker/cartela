@@ -4,7 +4,8 @@ import { AuthorizationPolicy } from "../../src/domain/authorization";
 import { assertLanguageSettings, assertTemplateAllowed } from "../../src/domain/business";
 import { DomainError } from "../../src/domain/errors";
 import { detectImageType } from "../../src/domain/image-signature";
-import { isSameIdSet, nextPosition } from "../../src/domain/menu";
+import { dailyResetWindow } from "../../src/domain/daily-reset";
+import { availabilityChange, copyDishTranslations, copyName, isSameIdSet, nextPosition } from "../../src/domain/menu";
 import { centsToEuros, eurosToCents } from "../../src/domain/price";
 import { SlugPolicy, type SlugLookup } from "../../src/domain/slug-policy";
 import { buildStorageKey, isDishImageKeyOf, isLogoKeyOf, isPublicFileKey } from "../../src/domain/storage-keys";
@@ -75,7 +76,7 @@ describe("SlugPolicy", () => {
 });
 
 describe("reglas del negocio", () => {
-  const free = { id: "clasica", name: "Clásica", description: null, is_premium: false, position: 1 };
+  const free = { id: "mantel", name: "Mantel", description: "Restaurante", is_premium: false, position: 1 };
   const premium = { ...free, id: "pizarra", is_premium: true };
 
   it("plantilla premium solo con plan pro", () => {
@@ -111,6 +112,77 @@ describe("carta", () => {
     expect(codeOf(() => assertCategoryTranslations({ es: { name: "x", description: "y" } }))).toBe("translations_invalid");
     expect(assertDishTranslations({ es: { name: "x", description: null } })).toEqual({ es: { name: "x", description: null } });
     expect(codeOf(() => assertDishTranslations({ en: { name: "x" } }))).toBe("translations_invalid");
+  });
+});
+
+describe("agotados y copias de platos", () => {
+  const NOW = "2026-12-11T13:10:00.000Z";
+  const EARLIER = "2026-12-11T09:00:00.000Z";
+
+  it("availabilityChange: hora al agotarse, se conserva si ya lo estaba, null al volver", () => {
+    expect(availabilityChange(null, true, NOW)).toEqual({ isAvailable: true, soldOutAt: null });
+    expect(availabilityChange(null, false, NOW)).toEqual({ isAvailable: false, soldOutAt: NOW });
+    expect(availabilityChange({ isAvailable: true, soldOutAt: null }, false, NOW)).toEqual({
+      isAvailable: false,
+      soldOutAt: NOW,
+    });
+    expect(availabilityChange({ isAvailable: false, soldOutAt: EARLIER }, false, NOW)).toEqual({
+      isAvailable: false,
+      soldOutAt: EARLIER,
+    });
+    expect(availabilityChange({ isAvailable: false, soldOutAt: null }, false, NOW).soldOutAt).toBe(NOW);
+    expect(availabilityChange({ isAvailable: false, soldOutAt: EARLIER }, true, NOW)).toEqual({
+      isAvailable: true,
+      soldOutAt: null,
+    });
+  });
+
+  it("copyName: sufijo « (copia)» sin pasar de 150 caracteres (code points)", () => {
+    expect(copyName("Croquetas")).toBe("Croquetas (copia)");
+    const long = "ñ".repeat(150);
+    const copied = copyName(long);
+    expect([...copied]).toHaveLength(150);
+    expect(copied.endsWith(" (copia)")).toBe(true);
+    // Sin espacios colgando antes del sufijo.
+    expect(copyName(`${"a".repeat(141)} b`)).toBe(`${"a".repeat(141)} (copia)`);
+    expect(copyName("🍤".repeat(150))).toBe(`${"🍤".repeat(142)} (copia)`);
+  });
+
+  it("copyDishTranslations: solo cambia el nombre en castellano", () => {
+    const translations = { es: { name: "Pulpo", description: "A feira" }, en: { name: "Octopus", description: null } };
+    expect(copyDishTranslations(translations)).toEqual({
+      es: { name: "Pulpo (copia)", description: "A feira" },
+      en: { name: "Octopus", description: null },
+    });
+    expect(translations.es.name).toBe("Pulpo");
+  });
+});
+
+describe("reinicio diario (06:00 Europe/Madrid)", () => {
+  const at = (iso: string) => dailyResetWindow(new Date(iso));
+
+  it("invierno (UTC+1): el corte es a las 05:00 UTC", () => {
+    expect(at("2026-12-11T04:59:59.999Z")).toEqual({ day: "2026-12-10", boundary: new Date("2026-12-10T05:00:00.000Z") });
+    expect(at("2026-12-11T05:00:00.000Z")).toEqual({ day: "2026-12-11", boundary: new Date("2026-12-11T05:00:00.000Z") });
+    expect(at("2026-12-11T22:59:00.000Z").day).toBe("2026-12-11");
+    // 00:30 en Madrid del día 12: todavía cuenta el corte del 11.
+    expect(at("2026-12-11T23:30:00.000Z").day).toBe("2026-12-11");
+  });
+
+  it("verano (UTC+2): el corte es a las 04:00 UTC", () => {
+    expect(at("2026-07-15T03:59:00.000Z").day).toBe("2026-07-14");
+    expect(at("2026-07-15T04:00:00.000Z")).toEqual({ day: "2026-07-15", boundary: new Date("2026-07-15T04:00:00.000Z") });
+  });
+
+  it("días de cambio de hora y cambios de mes y año", () => {
+    // 29/03/2026: a las 02:00 (01:00 UTC) se pasa a las 03:00; las 06:00 son las 04:00 UTC.
+    expect(at("2026-03-29T04:00:00.000Z")).toEqual({ day: "2026-03-29", boundary: new Date("2026-03-29T04:00:00.000Z") });
+    expect(at("2026-03-29T03:59:00.000Z").day).toBe("2026-03-28");
+    // 25/10/2026: a las 03:00 (01:00 UTC) se vuelve a las 02:00; las 06:00 son las 05:00 UTC.
+    expect(at("2026-10-25T05:00:00.000Z")).toEqual({ day: "2026-10-25", boundary: new Date("2026-10-25T05:00:00.000Z") });
+    expect(at("2026-10-25T04:59:00.000Z").day).toBe("2026-10-24");
+    expect(at("2027-01-01T04:00:00.000Z")).toEqual({ day: "2026-12-31", boundary: new Date("2026-12-31T05:00:00.000Z") });
+    expect(at("2026-03-01T04:00:00.000Z").day).toBe("2026-02-28");
   });
 });
 

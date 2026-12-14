@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_PRIMARY } from "@/lib/menu-colors";
 
 import { ERROR_MESSAGES } from "@/lib/errors";
+import { DEFAULT_MENU_TEMPLATE, MENU_TEMPLATE_IDS } from "@/lib/public-menu/template";
 
 import {
   BACKGROUND_SWATCHES,
@@ -16,9 +17,9 @@ import {
 const context: SettingsContext = {
   current: { enabled_languages: ["es", "en", "fr"], default_language: "es" },
   templates: [
-    { id: "clasica", is_premium: false },
-    { id: "moderna", is_premium: false },
-    { id: "minimal", is_premium: false },
+    { id: "mantel", is_premium: false },
+    { id: "noche", is_premium: false },
+    { id: "manana", is_premium: false },
     { id: "pizarra", is_premium: true },
     { id: "terraza", is_premium: true },
   ],
@@ -85,7 +86,7 @@ describe("slug", () => {
 
 describe("plantilla", () => {
   it("acepta las gratuitas", () => {
-    expect(updateOf({ template_id: "moderna" })).toEqual({ template_id: "moderna" });
+    expect(updateOf({ template_id: "noche" })).toEqual({ template_id: "noche" });
   });
 
   it("rechaza las premium", () => {
@@ -96,9 +97,28 @@ describe("plantilla", () => {
     expect(errorsOf({ template_id: "inventada" }).template_id).toBe(SETTINGS_MESSAGES.templateUnknown);
   });
 
+  it("implementada pero sin fila en el catálogo de la API → desconocida", () => {
+    const ctx = { ...context, templates: [{ id: "otra", is_premium: false }] };
+    expect(errorsOf({ template_id: MENU_TEMPLATE_IDS[0]! }, ctx).template_id).toBe(SETTINGS_MESSAGES.templateUnknown);
+  });
+
+  it("gratuita en el catálogo de la API pero sin diseño en la web → desconocida (no se guarda)", () => {
+    const ctx = { ...context, templates: [...context.templates!, { id: "fila-sin-diseno", is_premium: false }] };
+    expect(errorsOf({ template_id: "fila-sin-diseno" }, ctx).template_id).toBe(SETTINGS_MESSAGES.templateUnknown);
+  });
+
+  it("implementada pero premium en el catálogo → premium (manda la BD)", () => {
+    const ctx = { ...context, templates: [{ id: DEFAULT_MENU_TEMPLATE, is_premium: true }] };
+    expect(errorsOf({ template_id: DEFAULT_MENU_TEMPLATE }, ctx).template_id).toBe(SETTINGS_MESSAGES.templatePremium);
+  });
+
+  it.each(MENU_TEMPLATE_IDS.map((id) => [id]))("sin catálogo admite la implementada %s", (id) => {
+    expect(updateOf({ template_id: id }, { current: context.current })).toEqual({ template_id: id });
+  });
+
   it("sin catálogo solo admite las gratuitas conocidas", () => {
     const ctx = { current: context.current };
-    expect(updateOf({ template_id: "minimal" }, ctx)).toEqual({ template_id: "minimal" });
+    expect(updateOf({ template_id: "manana" }, ctx)).toEqual({ template_id: "manana" });
     expect(errorsOf({ template_id: "terraza" }, ctx).template_id).toBe(SETTINGS_MESSAGES.templateUnknown);
   });
 });
@@ -202,14 +222,14 @@ describe("diseño: acento, fondo y tipografía", () => {
   it("el guardado de Diseño completo pasa junto con plantilla y color principal", () => {
     expect(
       updateOf({
-        template_id: "minimal",
+        template_id: "manana",
         primary_color: "#1f4e79",
         accent_color: null,
         background_color: "#2b2f36",
         font_family: "rounded",
       }),
     ).toEqual({
-      template_id: "minimal",
+      template_id: "manana",
       primary_color: "#1F4E79",
       accent_color: null,
       background_color: "#2B2F36",

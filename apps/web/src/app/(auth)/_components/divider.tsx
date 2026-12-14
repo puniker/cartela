@@ -1,10 +1,10 @@
-import { FieldSeparator } from "@/components/ui/field";
-
-/** Separador "o" de los bloques de login de shadcn (decorativo). */
+/** Separador «o con tu email» entre Google y el formulario (decorativo). */
 export function Divider({ label = "o" }: { label?: string }) {
   return (
-    <FieldSeparator aria-hidden="true" className="*:data-[slot=field-separator-content]:bg-card">
+    <div aria-hidden="true" className="flex items-center gap-3 text-sm text-muted-foreground">
+      <span className="h-px flex-1 bg-border" />
       {label}
-    </FieldSeparator>
+      <span className="h-px flex-1 bg-border" />
+    </div>
   );
 }

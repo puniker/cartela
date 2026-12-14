@@ -1,23 +1,27 @@
+import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AuthCard, authLinkClass } from "../_components/auth-card";
+import { Button } from "@/components/ui/button";
+
+import { AuthScreen } from "../_components/auth-screen";
 import { RecoverForm } from "../_components/recover-form";
 
 export const metadata: Metadata = { title: "Recuperar contraseña", robots: { index: false } };
 
 export default function RecoverPage() {
   return (
-    <AuthCard
-      title="¿Has olvidado tu contraseña?"
-      description="Escribe tu email y te enviaremos un enlace para crear una nueva."
+    <AuthScreen
+      title="¿Has olvidado la contraseña?"
+      description="Te enviamos un enlace para crear una nueva. Caduca en 1 hora."
     >
       <RecoverForm />
-      <p className="text-center text-sm">
-        <Link href="/login" className={authLinkClass}>
-          Volver a iniciar sesión
+      <Button asChild variant="ghost" className="mt-auto self-center">
+        <Link href="/login">
+          <ArrowLeftIcon aria-hidden="true" />
+          Volver a entrar
         </Link>
-      </p>
-    </AuthCard>
+      </Button>
+    </AuthScreen>
   );
 }

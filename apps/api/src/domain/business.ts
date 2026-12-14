@@ -29,12 +29,16 @@ export type Business = {
   enabledLanguages: AppLanguage[];
   plan: BusinessPlan;
   isPublished: boolean;
+  /** Reinicio diario de agotados a las 06:00 de Madrid. */
+  dailyResetEnabled: boolean;
+  /** Último día de reinicio aplicado (fecha local de Madrid `YYYY-MM-DD`); `null` = nunca. */
+  lastDailyResetOn: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-/** Campos que se pueden cambiar con `PATCH /v1/businesses/:businessId` o el logo. */
+/** Campos que se pueden cambiar con `PATCH /v1/businesses/:businessId`, el logo o el reinicio diario. */
 export type BusinessChanges = Partial<
   Pick<
     Business,
@@ -50,6 +54,8 @@ export type BusinessChanges = Partial<
     | "enabledLanguages"
     | "isPublished"
     | "logoPath"
+    | "dailyResetEnabled"
+    | "lastDailyResetOn"
   >
 >;
 

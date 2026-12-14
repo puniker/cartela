@@ -23,6 +23,11 @@ import type { QrIconPreset } from "@cartela/shared/qr";
  * Se dibujan como en Lucide: caja de 24 × 24, sin relleno, trazo de 2 con extremos y uniones
  * redondeados (`QR_ICON_STROKE`), en el color de los módulos. En la rejilla del editor se
  * usan los componentes de `lucide-react` (`QR_ICON_PRESET_LUCIDE`).
+ *
+ * Excepción: `cartela`, el símbolo de la marca (`public/brand/cartela-symbol.svg`, anillo en C
+ * + cuadrado), va relleno (`qrIconPaint`) en una sola tinta, el color de los módulos. Es el
+ * mismo trazado que el SVG de la marca (caja de 100) llevado a la caja de 24 con 2 de margen
+ * por lado (x' = 2 + 0,2·x), como el área útil de los iconos de Lucide.
  */
 
 /** Lado de la caja de los iconos de Lucide. */
@@ -31,8 +36,20 @@ export const QR_ICON_VIEWBOX = 24;
 /** Trazo de los iconos de Lucide (en unidades de la caja de 24). */
 export const QR_ICON_STROKE = { width: 2, linecap: "round", linejoin: "round" } as const;
 
-/** Paths (`d`) de cada icono, en el orden de Lucide. */
+/** Cómo se pinta un icono: con trazo (`QR_ICON_STROKE`, sin relleno) o relleno (sin trazo). */
+export type QrIconPaint = "stroke" | "fill";
+
+export function qrIconPaint(preset: QrIconPreset): QrIconPaint {
+  return preset === "cartela" ? "fill" : "stroke";
+}
+
+/** Paths (`d`) de cada icono, en el orden de Lucide (o de la marca, en `cartela`). */
 export const QR_ICON_PATHS: Readonly<Record<QrIconPreset, readonly string[]>> = {
+  // public/brand/cartela-symbol.svg (anillo en C y cuadrado), relleno
+  cartela: [
+    "M22 9.6V8A6 6 0 0 0 16 2H8A6 6 0 0 0 2 8v8a6 6 0 0 0 6 6h8a6 6 0 0 0 6-6v-1.6h-4.4v1.2a2 2 0 0 1-2 2H8.4a2 2 0 0 1-2-2V8.4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 2 2v1.2z",
+    "M10.8 9.6h2.4a1.2 1.2 0 0 1 1.2 1.2v2.4a1.2 1.2 0 0 1-1.2 1.2h-2.4a1.2 1.2 0 0 1-1.2-1.2v-2.4a1.2 1.2 0 0 1 1.2-1.2z",
+  ],
   // utensils-crossed
   cubiertos: [
     "m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8",
@@ -97,6 +114,7 @@ export const QR_ICON_PATHS: Readonly<Record<QrIconPreset, readonly string[]>> = 
 
 /** Nombre visible de cada icono (ux.md §3.4). */
 export const QR_ICON_PRESET_LABELS: Readonly<Record<QrIconPreset, string>> = {
+  cartela: "Cartela",
   cubiertos: "Cubiertos",
   copa: "Copa",
   cafe: "Café",
@@ -109,8 +127,11 @@ export const QR_ICON_PRESET_LABELS: Readonly<Record<QrIconPreset, string>> = {
   cruasan: "Cruasán",
 };
 
-/** Componente de `lucide-react` equivalente (para la rejilla de iconos del editor). */
-export const QR_ICON_PRESET_LUCIDE: Readonly<Record<QrIconPreset, string>> = {
+/**
+ * Componente de `lucide-react` equivalente (para la rejilla de iconos del editor). El símbolo de
+ * Cartela no es de Lucide: en el editor se usa `LogoSymbol` (`components/brand/logo`).
+ */
+export const QR_ICON_PRESET_LUCIDE: Readonly<Record<Exclude<QrIconPreset, "cartela">, string>> = {
   cubiertos: "UtensilsCrossed",
   copa: "Wine",
   cafe: "Coffee",

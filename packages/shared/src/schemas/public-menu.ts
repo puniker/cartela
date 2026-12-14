@@ -6,12 +6,16 @@ import type { AppLanguage } from "../languages";
 import type { CategoryTranslations, DishTranslations } from "../translations";
 
 /**
- * `GET /v1/public/menus/:slug` (siempre 200): misma forma que el antiguo `get_public_menu`
- * (docs/contrato-datos.md §2.6 y migración 20261113000001).
- * - Solo negocios publicados, categorías visibles y platos disponibles.
+ * `GET /v1/public/menus/:slug` (siempre 200), basado en el antiguo `get_public_menu`
+ * (docs/contrato-datos.md §2.6 y migración 20261113000001):
+ * - `ok`: negocio publicado, categorías visibles y TODOS sus platos; los agotados llegan con
+ *   `is_available: false` (rediseño v4: se pintan con «Agotado» y la foto apagada).
+ * - `unpublished`: el negocio existe con ese slug pero tiene la carta oculta
+ *   (`is_published = 0`); solo trae lo necesario para pintar «Carta no disponible».
+ * - `redirect`: el slug es antiguo y el negocio actual está publicado.
+ * - `not_found`: no existe, slug no válido o slug antiguo de un negocio no publicado.
  * - Orden `position, created_at, id`; alérgenos por `allergens.position`.
  * - `translations` solo con los idiomas de `enabled_languages` (`{}` si no queda ninguno).
- * - `redirect` solo si el slug es antiguo y el negocio actual está publicado.
  */
 export type PublicMenuBusiness = {
   id: string;
@@ -38,6 +42,8 @@ export type PublicMenuDish = {
   image_path: string | null;
   translations: DishTranslations;
   allergens: AllergenCode[];
+  /** `false` = agotado. No se expone `sold_out_at` (solo panel). */
+  is_available: boolean;
 };
 
 export type PublicMenuCategory = {
@@ -47,8 +53,22 @@ export type PublicMenuCategory = {
   dishes: PublicMenuDish[];
 };
 
+/**
+ * Datos mínimos de un negocio con la carta oculta (estado «Carta no disponible»). Nada más:
+ * ni ubicación, ni plantilla, ni idiomas activos, ni la carta. `id` es para que la web etiquete
+ * la caché con `menu:<business_id>` y al volver a publicar se invalide con `revalidateMenu`.
+ */
+export type PublicMenuUnpublishedBusiness = {
+  id: string;
+  name: string;
+  logo_path: string | null;
+  primary_color: string;
+  default_language: AppLanguage;
+};
+
 export type PublicMenuResult =
   | { status: "ok"; business: PublicMenuBusiness; categories: PublicMenuCategory[] }
+  | { status: "unpublished"; business: PublicMenuUnpublishedBusiness }
   | { status: "redirect"; redirect_slug: string }
   | { status: "not_found" };
 

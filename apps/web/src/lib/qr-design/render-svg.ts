@@ -1,7 +1,7 @@
 import type { QrDesign } from "@cartela/shared/qr";
 
 import { getQrGeometry, type QrGeometry } from "./geometry";
-import { QR_ICON_PATHS, QR_ICON_STROKE, QR_ICON_VIEWBOX } from "./icons";
+import { QR_ICON_PATHS, QR_ICON_STROKE, QR_ICON_VIEWBOX, qrIconPaint } from "./icons";
 import { formatNumber } from "./path";
 import { escapeXml } from "./text";
 
@@ -27,7 +27,11 @@ export type QrRenderInput = {
 
 export type QrRenderResult = { svg: string; width: number; height: number; ecc: "Q" | "H" };
 
-/** Familia del título en la vista previa y la descarga SVG: Geist (la del panel) y alternativas. */
+/**
+ * Familia del título en la vista previa y la descarga SVG. Geist no es la letra del panel (es
+ * Hanken Grotesk): es la que trae `next/og` y con la que satori compone el título del PNG
+ * (png.tsx); si está instalada, SVG y PNG coinciden. Si no, Arial/Helvetica (métricas de geometry.ts).
+ */
 export const QR_TITLE_FONT_FAMILY = "Geist, 'Geist Fallback', Arial, Helvetica, sans-serif";
 /** Familia de las plantillas imprimibles (misma que el PDF: Helvetica estándar). */
 export const QR_PRINT_FONT_FAMILY = "Helvetica, Arial, sans-serif";
@@ -89,8 +93,12 @@ export function serializeQrSvg(geometry: QrGeometry, options: SerializeOptions):
       );
     } else if (icon.kind === "preset") {
       const scale = icon.size / QR_ICON_VIEWBOX;
+      const paint =
+        qrIconPaint(icon.preset) === "fill"
+          ? `fill="${fg}"`
+          : `fill="none" stroke="${fg}" stroke-width="${QR_ICON_STROKE.width}" stroke-linecap="${QR_ICON_STROKE.linecap}" stroke-linejoin="${QR_ICON_STROKE.linejoin}"`;
       parts.push(
-        `<g transform="translate(${f(icon.x)} ${f(icon.y)}) scale(${formatScale(scale)})" fill="none" stroke="${fg}" stroke-width="${QR_ICON_STROKE.width}" stroke-linecap="${QR_ICON_STROKE.linecap}" stroke-linejoin="${QR_ICON_STROKE.linejoin}">`,
+        `<g transform="translate(${f(icon.x)} ${f(icon.y)}) scale(${formatScale(scale)})" ${paint}>`,
         ...QR_ICON_PATHS[icon.preset].map((d) => `<path d="${d}"/>`),
         "</g>",
       );

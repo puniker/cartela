@@ -11,7 +11,13 @@ import { createContainer, type Container, type ContainerOverrides } from "../../
 import { buildApp } from "../../src/http/app";
 import type { RateLimits } from "../../src/http/plugins/security";
 import { openDatabase } from "../../src/infrastructure/sqlite/database";
-import { FakeOAuthProvider, MemoryEmailSender, TestClock, fastPasswordHasher } from "./fakes";
+import {
+  FakeOAuthProvider,
+  MemoryEmailSender,
+  MemoryPublicMenuCache,
+  TestClock,
+  fastPasswordHasher,
+} from "./fakes";
 import { applyMigrations } from "./migrations";
 
 export const INTERNAL_SECRET = "test-internal-secret-0123456789-abcdefghij";
@@ -23,6 +29,7 @@ const GENEROUS: RateLimits = {
   auth: { max: 100_000, timeWindow: 60_000 },
   authEmail: { max: 100_000, timeWindow: 60_000 },
   upload: { max: 100_000, timeWindow: 60_000 },
+  visit: { max: 100_000, timeWindow: 60_000 },
 };
 
 export type TestApp = {
@@ -32,6 +39,8 @@ export type TestApp = {
   clock: TestClock;
   emails: MemoryEmailSender;
   oauth: FakeOAuthProvider;
+  /** Revalidaciones de la carta pública pedidas a la web (sin red). */
+  publicMenuCache: MemoryPublicMenuCache;
   storageDir: string;
   close(): Promise<void>;
 };
@@ -46,6 +55,8 @@ export function testConfig(dir: string): AppConfig {
     storageDir: path.join(dir, "files"),
     apiPublicUrl: API_PUBLIC_URL,
     webBaseUrl: WEB_BASE_URL,
+    webRevalidateUrl: `${WEB_BASE_URL}/api/revalidate`,
+    dailyResetJobEnabled: false,
     corsOrigins: [WEB_BASE_URL],
     internalSecret: INTERNAL_SECRET,
     trustProxy: false,
@@ -78,12 +89,14 @@ export async function createTestApp(
   const clock = new TestClock();
   const emails = new MemoryEmailSender();
   const oauth = new FakeOAuthProvider();
+  const publicMenuCache = new MemoryPublicMenuCache();
 
   const container = createContainer(config, logger, {
     connection,
     clock,
     emails,
     oauth,
+    publicMenuCache,
     passwords: fastPasswordHasher(),
     ...options.overrides,
   });
@@ -105,6 +118,7 @@ export async function createTestApp(
     clock,
     emails,
     oauth,
+    publicMenuCache,
     storageDir: config.storageDir,
     async close() {
       await app.close();

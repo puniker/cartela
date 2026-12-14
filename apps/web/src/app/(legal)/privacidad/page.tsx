@@ -11,7 +11,11 @@ export const metadata: Metadata = {
 
 export default function PrivacidadPage() {
   return (
-    <LegalPage title="Política de privacidad">
+    <LegalPage
+      title="Política de privacidad"
+      current="/privacidad"
+      summary="Guardamos lo justo para que tu cuenta y tu carta funcionen. No vendemos datos. Tus clientes no se registran ni nos dan datos personales al leer la carta."
+    >
       <p>
         Esta política explica qué datos personales tratamos en {PRODUCT_NAME},
         para qué, con qué base jurídica y cómo puedes ejercer tus derechos,
@@ -69,6 +73,18 @@ export default function PrivacidadPage() {
         web, nuestros proveedores de alojamiento registran datos técnicos de
         las peticiones (dirección IP, navegador, fecha y hora) para servir la
         página y protegerla frente a abusos.
+      </p>
+      <p>
+        <strong>Estadísticas de visitas.</strong> Cada vez que alguien abre una
+        carta contamos la apertura, para que el negocio sepa cuántas veces se
+        consulta. De cada apertura solo guardamos el negocio, la fecha y la
+        hora, el idioma principal del móvil (por ejemplo, «en») y si se ha
+        llegado escaneando el QR o desde un enlace. No guardamos la dirección
+        IP, el navegador ni ningún identificador de quien la abre, no usamos
+        cookies ni almacenamiento del navegador para contar y no seguimos a
+        nadie entre visitas: el negocio solo ve cifras agregadas. La dirección
+        IP se usa únicamente en memoria, en el momento, para limitar abusos, y
+        no se conserva.
       </p>
       <p>
         Los contenidos de la carta (nombre del local, platos, precios, fotos y

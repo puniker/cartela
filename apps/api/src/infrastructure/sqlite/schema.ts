@@ -1,3 +1,5 @@
+import type { Generated } from "kysely";
+
 /**
  * Tipos de las tablas para Kysely. El esquema lo gobierna Flyway
  * (`apps/api/db/migrations/V*__*.sql`); esto solo lo describe.
@@ -83,6 +85,8 @@ export interface BusinessesTable {
   enabled_languages: string;
   plan: string;
   is_published: number;
+  daily_reset_enabled: number;
+  last_daily_reset_on: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -119,6 +123,7 @@ export interface DishesTable {
   price_cents: number | null;
   image_path: string | null;
   is_available: number;
+  sold_out_at: string | null;
   translations: string;
   created_at: string;
   updated_at: string;
@@ -153,6 +158,17 @@ export interface QrDesignsTable {
   updated_at: string;
 }
 
+export interface MenuVisitsTable {
+  id: Generated<number>;
+  business_id: string;
+  visited_at: string;
+  local_date: string;
+  local_hour: number;
+  local_weekday: number;
+  device_language: string | null;
+  source: string;
+}
+
 export interface DatabaseSchema {
   users: UsersTable;
   user_authorities: UserAuthoritiesTable;
@@ -169,4 +185,5 @@ export interface DatabaseSchema {
   dish_allergens: DishAllergensTable;
   upload_tickets: UploadTicketsTable;
   qr_designs: QrDesignsTable;
+  menu_visits: MenuVisitsTable;
 }

@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 
 import { StatusAlert } from "@/components/common/status-alert";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 import type { SaveState } from "./use-settings-save";
 
 /**
- * Tarjeta de una sección de ajustes (estilo «settings» de shadcn): cabecera, contenido,
- * error del guardado y pie con el botón de guardar. El éxito se anuncia con un toast.
+ * Tarjeta de una sección de ajustes (Pencil, «Ajustes del local»): `bg-card`, borde, radio 22 y
+ * padding 24; título en `font-display` 20/700 y descripción en `muted-foreground`. Debajo del
+ * contenido, el error del guardado y el pie con las acciones (alineadas a la derecha; a lo ancho
+ * en móvil). El éxito se anuncia con un toast.
  */
 export function SettingsSection({
   id,
@@ -16,6 +18,7 @@ export function SettingsSection({
   state,
   children,
   footer,
+  className,
 }: {
   id: string;
   title: string;
@@ -23,26 +26,24 @@ export function SettingsSection({
   state?: SaveState;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
 }) {
   return (
-    <Card role="region" aria-labelledby={`${id}-titulo`}>
-      <CardHeader>
-        <CardTitle>
-          <h2 id={`${id}-titulo`} className="text-base font-semibold">
-            {title}
-          </h2>
-        </CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {children}
-        {state?.status === "error" ? <StatusAlert tone="error">{state.error}</StatusAlert> : null}
-      </CardContent>
+    <section
+      aria-labelledby={`${id}-titulo`}
+      className={cn("flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5 sm:p-6", className)}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-titulo`} className="font-display text-xl leading-tight font-bold">
+          {title}
+        </h2>
+        {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
+      </div>
+      {children}
+      {state?.status === "error" ? <StatusAlert tone="error">{state.error}</StatusAlert> : null}
       {footer ? (
-        <CardFooter className="flex-col-reverse gap-2 border-t sm:flex-row sm:justify-end [&>*]:max-sm:w-full">
-          {footer}
-        </CardFooter>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:max-sm:w-full">{footer}</div>
       ) : null}
-    </Card>
+    </section>
   );
 }

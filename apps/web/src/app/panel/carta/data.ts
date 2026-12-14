@@ -1,9 +1,7 @@
 import "server-only";
 
-import { APP_LANGUAGES, BASE_LANGUAGE, type AppLanguage } from "@cartela/shared/languages";
 import { cache } from "react";
 
-import type { BusinessSummary } from "@/lib/auth/session";
 import { getAllergens } from "@/lib/catalog/data";
 import { mapAllergenOptions, mapMenuRows } from "@/lib/menu-editor/map-rows";
 import type { AllergenOption, EditorCategory } from "@/lib/menu-editor/types";
@@ -26,10 +24,3 @@ export const loadMenuEditorData = cache(async (businessId: string): Promise<Menu
     allergens: mapAllergenOptions(allergens),
   };
 });
-
-/** Idiomas de las pestañas: los habilitados en el negocio, en orden canónico y siempre con el castellano. */
-export function editorLanguages(business: Pick<BusinessSummary, "enabled_languages">): AppLanguage[] {
-  const enabled = new Set<AppLanguage>(business.enabled_languages ?? []);
-  enabled.add(BASE_LANGUAGE);
-  return APP_LANGUAGES.filter((lang) => enabled.has(lang));
-}

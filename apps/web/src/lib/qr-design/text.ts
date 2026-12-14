@@ -10,9 +10,23 @@
 /** Puntos tipográficos → milímetros (1 pt = 1/72 in). */
 export const PT_TO_MM = 25.4 / 72;
 
-/** Escapa texto para un nodo de texto o un atributo XML/SVG entre comillas dobles. */
+/**
+ * Caracteres que XML 1.0 no admite ni escapados: controles C0 salvo tabulador, salto de línea
+ * y retorno de carro; U+FFFE y U+FFFF; y surrogates sueltos (UTF-16 mal formado).
+ */
+const XML_INVALID_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** Quita los caracteres prohibidos en XML 1.0 (con ellos el `.svg` no se puede abrir). No lanza. */
+export function stripXmlInvalidChars(value: string): string {
+  return value.replace(XML_INVALID_CHARS, "");
+}
+
+/**
+ * Escapa texto para un nodo de texto o un atributo XML/SVG entre comillas dobles. Antes quita
+ * los caracteres que XML 1.0 prohíbe (`stripXmlInvalidChars`).
+ */
 export function escapeXml(value: string): string {
-  return value
+  return stripXmlInvalidChars(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

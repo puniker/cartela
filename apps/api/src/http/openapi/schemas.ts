@@ -14,6 +14,7 @@ import {
   TRANSLATION_NAME_MAX_LENGTH,
   categoryTranslationsSchema,
   dishTranslationsSchema,
+  visitStatsSchema,
   type Allergen,
   type AuthProvidersResponse,
   type AuthRedirectResponse,
@@ -178,6 +179,11 @@ export const businessSummarySchema = z
     enabled_languages: z.array(appLanguage).describe("Sin duplicados, en orden canónico y siempre con `es`."),
     plan: z.enum(BUSINESS_PLANS),
     is_published: z.boolean(),
+    daily_reset_enabled: z
+      .boolean()
+      .describe(
+        "Reinicio diario de agotados: cada día a partir de las 06:00 (Europe/Madrid) los platos agotados vuelven a estar disponibles. Se cambia con `PUT …/daily-reset`.",
+      ),
   })
   .meta({ id: "BusinessSummary", description: "Local." }) satisfies z.ZodType<BusinessSummary>;
 
@@ -251,6 +257,11 @@ export const dishSchema = z
     price: z.number().nullable().describe("Euros con 2 decimales; `null` = según mercado."),
     image_path: z.string().nullable().describe("Clave de la foto (`GET /files/{key}`)."),
     is_available: z.boolean(),
+    sold_out_at: isoDateTime
+      .nullable()
+      .describe(
+        "ISO-8601 UTC: desde cuándo está agotado; `null` si está disponible. Se fija al pasar `is_available` a `false` y se quita al volver a `true`.",
+      ),
     translations: dishTranslations,
     allergen_codes: z.array(allergenCode).describe("Sin duplicados, en el orden oficial."),
   })
@@ -310,23 +321,42 @@ const publicMenuOk = z.object({
           image_path: z.string().nullable(),
           translations: dishTranslations,
           allergens: z.array(allergenCode),
+          is_available: z
+            .boolean()
+            .describe("`false` = agotado: la carta lo enseña con la etiqueta «Agotado» y la foto apagada."),
         }),
       ),
     }),
   ),
 });
 
+const publicMenuUnpublished = z.object({
+  status: z.literal("unpublished"),
+  business: z
+    .object({
+      id,
+      name: z.string(),
+      logo_path: z.string().nullable(),
+      primary_color: z.string(),
+      default_language: appLanguage,
+    })
+    .describe("Solo lo necesario para pintar «Carta no disponible»; `id` sirve para la etiqueta de caché `menu:<id>`."),
+});
+
 export const publicMenuSchema = z
   .discriminatedUnion("status", [
     publicMenuOk,
+    publicMenuUnpublished,
     z.object({ status: z.literal("redirect"), redirect_slug: z.string() }),
     z.object({ status: z.literal("not_found") }),
   ])
   .meta({
     id: "PublicMenu",
     description:
-      "Siempre 200. `ok`: carta publicada (categorías visibles, platos disponibles y solo los idiomas activos); " +
-      "`redirect`: slug antiguo, redirigir a `redirect_slug`; `not_found`: no existe o no está publicada.",
+      "Siempre 200. `ok`: carta publicada (categorías visibles, todos sus platos con `is_available` y solo los idiomas activos); " +
+      "`unpublished`: el local existe pero tiene la carta oculta (datos mínimos del local); " +
+      "`redirect`: slug antiguo, redirigir a `redirect_slug`; " +
+      "`not_found`: no existe, slug no válido o slug antiguo de un local con la carta oculta.",
   }) satisfies z.ZodType<PublicMenuResult>;
 
 // -----------------------------------------------------------------------------
@@ -344,7 +374,9 @@ const qrDesign = z
     title_text: z.string().describe("0–40 caracteres; se conserva aunque `title_position` sea `none`."),
     title_position: z.enum(QR_TITLE_POSITIONS),
     icon: z.enum(QR_ICON_KINDS).describe("Con icono la corrección de errores es H; sin icono, Q."),
-    icon_preset: z.enum(QR_ICON_PRESETS).describe("Solo se usa si `icon` es `preset`."),
+    icon_preset: z
+      .enum(QR_ICON_PRESETS)
+      .describe("Solo se usa si `icon` es `preset`. `cartela` es el símbolo de la marca (el del diseño por defecto)."),
     icon_size: z.number().describe("Fracción del ancho del símbolo (0,12–0,30)."),
   })
   .meta({ id: "QrDesign", description: "Diseño del QR." });
@@ -352,6 +384,21 @@ const qrDesign = z
 export const qrDesignResponseSchema = z
   .object({
     design: qrDesign,
-    updated_at: isoDateTime.nullable().describe("`null`: nunca guardado (`design` es el diseño por defecto)."),
+    updated_at: isoDateTime
+      .nullable()
+      .describe(
+        "`null`: nunca guardado (`design` es el diseño por defecto: negro sobre blanco con el símbolo de Cartela, `icon: preset` e `icon_preset: cartela`).",
+      ),
   })
   .describe("Diseño del QR del local.") satisfies z.ZodType<QrDesignResponse>;
+
+// -----------------------------------------------------------------------------
+// Visitas
+// -----------------------------------------------------------------------------
+
+/** El de `@cartela/shared` (el contrato de la respuesta ya es un esquema zod). */
+export const visitStatsResponseSchema = visitStatsSchema.meta({
+  id: "VisitStats",
+  description:
+    "Cifras agregadas de un mes en Europe/Madrid. `current`: del día 1 a hoy (mes en curso) o el mes entero (mes pasado); `comparison`: los mismos días del mes anterior (mes en curso) o el mes anterior entero; `previous_month_daily`: el mes anterior entero. Las series diarias son densas (con ceros). Las cifras derivadas (variación, medias, porcentajes) las calcula la web.",
+});
