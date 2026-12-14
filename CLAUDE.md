@@ -118,3 +118,11 @@ Variables: `apps/api/.env.example` y `apps/web/.env.example`. De la API, para el
 - API: casos de uso en `application/`, sin dependencias de Fastify ni de SQLite; los adaptadores implementan puertos. Validación con los esquemas de `@cartela/shared` en las rutas. Cada ruta declara su documentación OpenAPI (respuestas y códigos de error).
 - Migraciones nuevas: `apps/api/db/migrations/V<n+1>__nombre.sql`. Las aplicadas son inmutables. Si cambia el contrato, actualiza `packages/shared` y `specs/backend-propio/plan.md`.
 - Git: no se hacen commits, push ni despliegues sin confirmación explícita del usuario.
+
+## Harness de agentes
+
+Las features nuevas pasan por el harness (`harness/README.md`): `idea` → `clarifier` → `designer` (si hay interfaz) → `implementer` → `validator`, con un host en código que comprueba cada paso con Git, ejecuta `harness/gate.sh` y hace los commits en una rama `feat/<id>`. Comandos: `pnpm harness help`.
+
+- Cada feature tiene su entrada en `feature_list.json` y sus documentos en `docs/features/<id>/` (idea, aclaraciones, spec, diseño y registro de ejecuciones). Las specs anteriores siguen en `specs/`.
+- Agentes en `.claude/agents/` y skills en `.claude/skills/` (`feature-flow` y una por rol). Si actúas como uno de esos roles, sigue su skill.
+- Si te lanza el harness, la regla de Git de arriba no cambia para ti: el commit lo hace el host, nunca un rol.

@@ -1,0 +1,300 @@
+[
+  {
+    "id": "landing-legales",
+    "area": "web-publica",
+    "title": "Landing y páginas legales",
+    "user_visible_behavior": "Cualquiera ve la landing de Cartela y las páginas de aviso legal, privacidad y cookies.",
+    "depends_on": [],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "La landing explica el producto y lleva al registro",
+      "Aviso legal, privacidad y cookies accesibles desde el pie"
+    ],
+    "evidence": [
+      "apps/web/e2e/landing.spec.ts",
+      "apps/web/e2e/a11y.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §4.1 y specs/rediseno-v4/spec.md."
+  },
+  {
+    "id": "registro-acceso",
+    "area": "acceso",
+    "title": "Registro, acceso y recuperación de contraseña",
+    "user_visible_behavior": "Un usuario se registra con email (con verificación) o con Google, entra, sale y recupera su contraseña.",
+    "depends_on": [],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Alta con email y verificación",
+      "Login y logout con sesión en cookie httpOnly",
+      "Recuperar y restablecer contraseña",
+      "Acceso con Google cuando está configurado"
+    ],
+    "evidence": [
+      "apps/api/test/integration/auth.test.ts",
+      "apps/api/test/unit/google-oauth-provider.test.ts",
+      "apps/web/e2e/acceso.spec.ts",
+      "apps/web/e2e/registro.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §4.2 y specs/backend-propio/plan.md."
+  },
+  {
+    "id": "onboarding-negocio",
+    "area": "negocio",
+    "title": "Onboarding del local",
+    "user_visible_behavior": "Tras registrarse, el usuario crea su local (nombre, dirección de la carta, logo y ubicación opcionales) y llega al panel.",
+    "depends_on": [
+      "registro-acceso"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Crea el negocio con un slug único y libre",
+      "El creador queda como administrador",
+      "Al terminar llega al panel con su QR"
+    ],
+    "evidence": [
+      "apps/api/test/integration/businesses.test.ts",
+      "apps/web/e2e/registro.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §4.3."
+  },
+  {
+    "id": "panel-inicio",
+    "area": "panel",
+    "title": "Panel con navegación e inicio",
+    "user_visible_behavior": "El equipo del local navega por el panel (barra lateral, raíl o barra inferior según pantalla) y ve un inicio con su QR y sus visitas.",
+    "depends_on": [
+      "onboarding-negocio"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Navegación adaptada a escritorio, tablet y móvil",
+      "Secciones no disponibles marcadas como «Próximamente»"
+    ],
+    "evidence": [
+      "apps/web/e2e/panel-navegacion.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/rediseno-v4/spec.md."
+  },
+  {
+    "id": "ajustes-negocio",
+    "area": "negocio",
+    "title": "Ajustes del local",
+    "user_visible_behavior": "El administrador cambia el nombre, la ubicación y la dirección (slug) de la carta; la dirección antigua redirige a la nueva.",
+    "depends_on": [
+      "onboarding-negocio"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Solo el administrador edita los datos del local",
+      "Cambiar el slug mantiene una redirección desde el antiguo"
+    ],
+    "evidence": [
+      "apps/api/test/integration/businesses.test.ts",
+      "apps/api/test/integration/roles.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §5.3 y §6."
+  },
+  {
+    "id": "carta-editor",
+    "area": "carta",
+    "title": "Editor de la carta: categorías, platos y alérgenos",
+    "user_visible_behavior": "El equipo crea, edita, ordena y borra categorías y platos (precio, descripción, foto) y marca los 14 alérgenos de la UE.",
+    "depends_on": [
+      "onboarding-negocio"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Categorías y platos ordenables",
+      "Foto opcional por plato",
+      "Alérgenos de la lista fija de la UE",
+      "Aislamiento entre negocios"
+    ],
+    "evidence": [
+      "apps/api/test/integration/menu.test.ts",
+      "apps/api/test/integration/uploads-files.test.ts",
+      "apps/api/test/integration/tenant-isolation.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §5.1 y §5.2."
+  },
+  {
+    "id": "idiomas-carta",
+    "area": "carta",
+    "title": "Idiomas y traducciones de la carta",
+    "user_visible_behavior": "El administrador activa idiomas (euskera, catalán, gallego, inglés, francés, alemán, italiano) y el equipo traduce a mano cada texto.",
+    "depends_on": [
+      "carta-editor"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "El castellano es obligatorio",
+      "Traducción manual por idioma activo",
+      "Filtro «Sin traducir» en el editor"
+    ],
+    "evidence": [
+      "apps/api/test/integration/menu.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §5.1 y specs/rediseno-v4/spec.md D10."
+  },
+  {
+    "id": "agotados",
+    "area": "carta",
+    "title": "Platos agotados con hora y reinicio diario",
+    "user_visible_behavior": "El equipo marca un plato como agotado («Agotado desde las 14:10») y puede hacer que todo vuelva a estar disponible cada día a las 6:00.",
+    "depends_on": [
+      "carta-editor"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Agotado y disponible al momento en la carta pública",
+      "Reinicio diario a las 06:00 de Europe/Madrid si está activado"
+    ],
+    "evidence": [
+      "apps/api/test/integration/availability.test.ts",
+      "apps/web/e2e/panel-agotados.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/rediseno-v4/spec.md D4."
+  },
+  {
+    "id": "duplicar-plato",
+    "area": "carta",
+    "title": "Duplicar plato",
+    "user_visible_behavior": "Desde la edición de un plato, el equipo crea una copia justo debajo con «(copia)» en el nombre, la misma foto y los mismos alérgenos.",
+    "depends_on": [
+      "carta-editor"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "La copia va detrás del original",
+      "Foto copiada a su propia clave"
+    ],
+    "evidence": [
+      "apps/api/test/integration/duplicate-dish.test.ts",
+      "apps/web/e2e/panel-duplicar.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/rediseno-v4/spec.md D11."
+  },
+  {
+    "id": "carta-publica",
+    "area": "carta-publica",
+    "title": "Carta pública multilingüe",
+    "user_visible_behavior": "El cliente abre la carta del local por QR o enlace, en su idioma (o castellano), con categorías, platos y alérgenos; los cambios se ven al momento.",
+    "depends_on": [
+      "carta-editor"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Idioma por defecto el del navegador si está activo",
+      "Alérgenos con textos fijos traducidos",
+      "Invalidación de caché al cambiar la carta",
+      "Carga rápida en 4G"
+    ],
+    "evidence": [
+      "apps/api/test/integration/public-menu.test.ts",
+      "apps/api/test/unit/webhook-public-menu-cache.test.ts",
+      "apps/web/e2e/carta-publica.spec.ts",
+      "apps/web/e2e/carta-estados.spec.ts",
+      "apps/web/e2e/webhook-revalidate.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/iteracion-1.md §4 y specs/backend-propio/plan.md."
+  },
+  {
+    "id": "plantillas-carta",
+    "area": "carta-publica",
+    "title": "Plantillas de carta Mantel, Noche y Mañana",
+    "user_visible_behavior": "El local elige entre tres plantillas gratuitas; las premium aparecen bloqueadas como «Próximamente».",
+    "depends_on": [
+      "carta-publica"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Cada plantilla cumple el contrato común",
+      "Los negocios con plantillas retiradas pasan a Mantel"
+    ],
+    "evidence": [
+      "apps/web/src/components/public-menu/templates/conformance.test.tsx",
+      "apps/web/src/components/public-menu/templates/catalog-coherence.test.ts",
+      "apps/api/test/integration/migration-v5.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/plantillas-carta-v2/spec.md y specs/rediseno-v4/spec.md D5."
+  },
+  {
+    "id": "diseno-carta",
+    "area": "carta-publica",
+    "title": "Página Diseño con vista previa en vivo",
+    "user_visible_behavior": "El administrador personaliza colores, tipografía de títulos y logo de la carta en /panel/diseno y lo ve en una vista previa en vivo.",
+    "depends_on": [
+      "plantillas-carta"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Valores automáticos por defecto",
+      "Contraste AA garantizado",
+      "Vista previa igual a la carta real"
+    ],
+    "evidence": [
+      "apps/web/src/lib/design/draft.test.ts",
+      "apps/web/src/lib/design/preview-protocol.test.ts",
+      "apps/web/src/lib/design/customer-preview.test.ts",
+      "apps/web/src/lib/settings/appearance.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/diseno-carta/spec.md."
+  },
+  {
+    "id": "qr-personalizable",
+    "area": "qr",
+    "title": "QR personalizable con descargas",
+    "user_visible_behavior": "El equipo diseña el QR del local (colores, estilo, título, icono), lo guarda y lo descarga en PNG, SVG y PDF listo para imprimir.",
+    "depends_on": [
+      "onboarding-negocio"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Diseño guardado por negocio",
+      "Bloqueo con contraste insuficiente",
+      "Descargas generadas desde el diseño guardado"
+    ],
+    "evidence": [
+      "apps/api/test/integration/qr.test.ts",
+      "apps/api/test/unit/qr-design.test.ts",
+      "apps/web/src/app/panel/qr/actions.test.ts",
+      "apps/web/src/app/panel/qr/descargar/route.test.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/qr-personalizable/spec.md."
+  },
+  {
+    "id": "visitas",
+    "area": "visitas",
+    "title": "Visitas de la carta",
+    "user_visible_behavior": "El equipo ve cuántas veces se abre su carta por mes, día y hora, por idioma y por origen (QR o enlace), sin cookies ni datos personales.",
+    "depends_on": [
+      "carta-publica"
+    ],
+    "ui": true,
+    "status": "accepted",
+    "verification": [
+      "Sin cookies, IP ni user agent guardados",
+      "No cuentan las vistas previas del panel",
+      "Estados vacíos de mes y de nunca"
+    ],
+    "evidence": [
+      "apps/api/test/integration/visits.test.ts",
+      "apps/api/test/integration/visits-month-boundary.test.ts",
+      "apps/api/test/integration/migration-v6.test.ts",
+      "apps/web/e2e/visitas.spec.ts"
+    ],
+    "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/visitas/spec.md."
+  }
+]

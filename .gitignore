@@ -43,3 +43,6 @@ yarn-error.log*
 # supabase cli local
 supabase/.temp/
 supabase/.branches/
+
+# harness de agentes: estado y transcripciones locales
+.harness/
