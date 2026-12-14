@@ -296,5 +296,39 @@
       "apps/web/e2e/visitas.spec.ts"
     ],
     "notes": "Construida antes del harness, sin pasar por sus roles ni por el validator. Spec original: specs/visitas/spec.md."
+  },
+  {
+    "id": "importar-carta-foto-ia",
+    "area": "carta",
+    "title": "Importar la carta desde una foto con IA",
+    "user_visible_behavior": "En la Carta, el admin pulsa «Importar desde foto», sube una o varias fotos de su carta en papel y la IA propone el idioma, las categorías y los platos (nombre, precio, descripción y alérgenos). El idioma detectado se puede cambiar. Los alérgenos sugeridos salen ya marcados y se pueden desmarcar o ampliar. El admin edita, borra o añade filas y, solo al confirmar, se crean las categorías y los platos. Si cancela, no se guarda nada.",
+    "depends_on": [
+      "carta-editor",
+      "idiomas-carta"
+    ],
+    "ui": true,
+    "status": "specified",
+    "verification": [
+      "Un admin ve «Importar desde foto» en la Carta; un staff no lo ve y las dos rutas de la API (propuesta e importación) responden 403 para él",
+      "Subir una o varias fotos válidas (PNG, JPEG o WebP, hasta 6 y 5 MB cada una) muestra una propuesta con idioma detectado, categorías y platos, usando el proveedor falso en los tests",
+      "Una foto con tipo real no admitido, demasiado grande o más de 6 fotos se rechaza con un error en castellano",
+      "El navegador reduce cada foto a lado mayor 1600 px en JPEG antes de enviarla y el envío va por server action, no directo a la API",
+      "El admin puede cambiar el idioma detectado antes de guardar",
+      "Si el idioma elegido no es es, al confirmar el texto se guarda en ese idioma y también en es como base provisional, y el idioma se activa en enabled_languages si no lo estaba",
+      "Los alérgenos sugeridos aparecen marcados con el distintivo «sugerido por la IA», solo del catálogo de 14, y el admin puede desmarcarlos y marcar otros; los códigos desconocidos de la IA se descartan",
+      "Con varios precios en un plato se toma el primero y el resto se añade al final de la descripción; un plato sin precio se puede guardar con precio vacío",
+      "Cancelar el diálogo no crea ninguna categoría ni plato",
+      "Confirmar crea en una sola transacción categorías y platos del negocio filtrados por business_id, fusiona con categorías existentes del mismo nombre (sin distinguir mayúsculas) añadiendo los platos al final, los deja visibles y disponibles, y la carta pública se revalida",
+      "Si la importación falla a mitad, no queda ninguna categoría ni plato nuevo (todo o nada)",
+      "Un admin de otro negocio no puede importar en este y nada se crea fuera de su business_id",
+      "Si el proveedor de IA falla, responde algo no válido o tarda más de 60 s, se muestra un error claro en castellano y no se guarda nada",
+      "Durante la espera el diálogo muestra un estado de progreso y el botón queda desactivado",
+      "El diálogo muestra el aviso «las fotos se envían a un servicio de IA para leerlas y no se guardan» antes de subir; las fotos no se guardan en FileStorage",
+      "AI_BASE_URL, AI_API_KEY y AI_MODEL figuran sin valor secreto en apps/api/.env.example y ninguna llamada a la IA va desde el navegador",
+      "Los tests no hacen llamadas reales a la IA",
+      "sh harness/gate.sh termina en verde"
+    ],
+    "evidence": [],
+    "notes": "Spec aprobada; lista para run."
   }
 ]
