@@ -415,8 +415,17 @@
       "git status: el cambio sin commitear es menu-enhancements.tsx, mantel/index.tsx, feature_list.json y el test nuevo mantel/tabs.test.tsx. Solo se toca apps/web; no hay cambios en apps/api ni packages/shared ni migraciones nuevas.",
       "templates/ solo contiene _base, manana, mantel, noche y los ficheros comunes. Las carpetas escaparate y deslizable están eliminadas y grep no encuentra referencias en apps, packages ni design/plantillas-carta.md.",
       "Revisión del diff de pestañas en Mantel: solo se activa con el atributo data-menu-tabs, así que Noche y Mañana mantienen su comportamiento por scroll. Un hash sin sección, como #qr, cae a la primera categoría. Sin JS, el <noscript> con estilo hace visibles todas las secciones y las anclas siguen valiendo. aria-current se actualiza al cambiar de pestaña. Si solo hay una categoría no se oculta nada. Los listeners usan signal, así que se limpian.",
-      "Los criterios de manifiestos, ids fuera de templates/<id>/ y catalog.ts, controles del editor de Diseño, conformance y catalog-coherence quedan cubiertos por los tests del gate (editable-params.test.ts, catalog-coherence.test.ts, conformance.test.tsx y design-editor.test.tsx), que pasan."
+      "Los criterios de manifiestos, ids fuera de templates/<id>/ y catalog.ts, controles del editor de Diseño, conformance y catalog-coherence quedan cubiertos por los tests del gate (editable-params.test.ts, catalog-coherence.test.ts, conformance.test.tsx y design-editor.test.tsx), que pasan.",
+      "Ronda 4 (revisión humana): los chips de Mañana sustituyen el contenido como las pestañas de Mantel (data-menu-tabs, secciones hidden salvo la primera, <noscript> sin JS). Nuevo manana/tabs.test.tsx. sh harness/gate.sh -> gate en verde (shared 332, api 465, web 1807).",
+      "Validator independiente: El gate termina en verde y no he visto incumplimientos de los criterios comprobables por código. La comparación visual con los PNG de Pencil queda para la revisión humana, como dice la spec, y no he abierto la carta en un navegador.",
+      "sh harness/gate.sh → «gate en verde» (lint, typecheck y tests): shared 332, api 465 y web 1807 tests pasan (77 ficheros en web).",
+      "git diff 43ca48c601 --stat -- apps/api packages/shared → vacío: no hay cambios en api ni shared.",
+      "ls templates/ → solo _base, manana, mantel y noche. escaparate y deslizable ya no existen.",
+      "grep de escaparate|deslizable en apps/web/src y design → sin resultados, así que no quedan referencias.",
+      "Quedan los tests catalog-coherence, conformance y editable-params en templates/, y el gate los ejecuta en verde.",
+      "Último cambio (Mañana): en el diff, los chips llevan data-menu-tabs, las secciones salen hidden salvo la primera, y un <noscript> las muestra todas sin JS. El test nuevo tabs.test.tsx lo comprueba y pasa.",
+      "Cambios en el árbol de trabajo sin commit: manana/index.tsx, manana/tabs.test.tsx y feature_list.json. Los hace el host."
     ],
-    "notes": "Aceptada en la ronda 2; pendiente de revisión humana."
+    "notes": "Aceptada en la ronda 3; pendiente de revisión humana."
   }
 ]
