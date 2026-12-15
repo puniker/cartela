@@ -370,5 +370,31 @@
       "El diseño no usa hex sueltos ni dark:; los tokens usados existen en globals.css (on-primary-soft aparece 5 veces)"
     ],
     "notes": "Aceptada en la ronda 3; pendiente de revisión humana."
+  },
+  {
+    "id": "plantillas-carta-rediseno",
+    "area": "carta-publica",
+    "title": "Rehacer las cartas Mantel, Noche y Mañana según el diseño de Pencil",
+    "user_visible_behavior": "El cliente ve las tres cartas fieles a la página «07 · Carta pública» del diseño, y el admin, en Diseño, edita solo los parámetros que cada carta declara como personalizables (color, acento, letra de los títulos).",
+    "depends_on": [
+      "carta-publica",
+      "plantillas-carta",
+      "diseno-carta"
+    ],
+    "ui": true,
+    "status": "specified",
+    "verification": [
+      "Mantel, Noche y Mañana se ajustan a las pantallas de la página «07 · Carta pública» (portada, categoría, ficha, idioma, final, estados) en móvil. La revisión humana lo comprueba con los PNG de design/rediseno/export/07-carta-publica/; las diferencias que se aceptan quedan anotadas en docs/features/plantillas-carta-rediseno/",
+      "Cada manifiesto declara sus parámetros editables (color, acento, fondo, letra y valores de letra permitidos): Mantel y Mañana los cuatro con serif, rounded y sans; Noche color, acento y letra, sin fondo. Un test de coherencia lo comprueba",
+      "Ningún fichero fuera de templates/<id>/ y catalog.ts nombra ids de plantilla (test que lo recorre)",
+      "Diseño muestra solo los controles que declara el manifiesto de la plantilla seleccionada y la vista previa los aplica en vivo; al cambiar de plantilla los controles cambian (test de componente)",
+      "La carta ignora los parámetros no declarados sin borrarlos de la BD; al volver a una plantilla que los admite se recuperan (tests de lib/design y lib/public-menu)",
+      "Se conservan los ids mantel, noche y manana, sin migración nueva ni cambios en apps/api ni packages/shared; los negocios existentes mantienen plantilla y personalización",
+      "Las carpetas templates/escaparate/ y templates/deslizable/ y sus referencias quedan eliminadas, y la guía templates/README.md y design/plantillas-carta.md actualizadas",
+      "conformance.test.tsx y catalog-coherence.test.ts pasan, con contraste AA, objetivos de 44 px, alérgenos con icono y texto, agotados y pie «hecha con Cartela» al final",
+      "pnpm lint && pnpm typecheck && pnpm test sin errores y sh harness/gate.sh termina en verde"
+    ],
+    "evidence": [],
+    "notes": "Spec aprobada; lista para run."
   }
 ]
