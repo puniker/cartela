@@ -1,6 +1,7 @@
 import type { MemberRole } from "@cartela/shared";
 
 import type {
+  AiMenuReader,
   Clock,
   EmailSender,
   FileStorage,
@@ -34,6 +35,8 @@ export type AppContext = {
   oauth: OAuthProvider;
   /** Revalidación de la carta pública en la web (webhook). */
   publicMenuCache: PublicMenuCache;
+  /** Lectura de la carta desde fotos con IA (importar desde foto). */
+  ai: AiMenuReader;
   logger: Logger;
   settings: AppSettings;
 };

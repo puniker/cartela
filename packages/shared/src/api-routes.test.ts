@@ -5,6 +5,8 @@ import { API_ROUTE_PATTERNS, apiRoutes, buildPath } from "./api-routes";
 describe("api-routes", () => {
   it("las funciones rellenan los patrones que registra la API", () => {
     expect(apiRoutes.businessMenu("b1")).toBe("/v1/businesses/b1/menu");
+    expect(apiRoutes.menuImportProposal("b1")).toBe("/v1/businesses/b1/menu/import/proposal");
+    expect(apiRoutes.menuImport("b1")).toBe("/v1/businesses/b1/menu/import");
     expect(apiRoutes.category("b1", "c1")).toBe("/v1/businesses/b1/categories/c1");
     expect(apiRoutes.categoryDishesOrder("b1", "c1")).toBe("/v1/businesses/b1/categories/c1/dishes/order");
     expect(apiRoutes.dishImage("b1", "d1")).toBe("/v1/businesses/b1/dishes/d1/image");

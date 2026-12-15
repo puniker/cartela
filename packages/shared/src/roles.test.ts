@@ -17,6 +17,11 @@ describe("can() (matriz del plan §4)", () => {
     expect(can("staff", "team:manage")).toBe(false);
   });
 
+  it("importar la carta desde foto (menu:import) es solo del admin", () => {
+    expect(can("admin", "menu:import")).toBe(true);
+    expect(can("staff", "menu:import")).toBe(false);
+  });
+
   it("un rol desconocido en tiempo de ejecución no tiene permisos", () => {
     expect(can("owner" as MemberRole, "business:read")).toBe(false);
     expect(can("toString" as MemberRole, "business:read")).toBe(false);

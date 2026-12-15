@@ -1,9 +1,11 @@
 "use client";
 
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, SparklesIcon } from "lucide-react";
 
 import { AllergenIcon } from "@/components/allergens/allergen-icon";
+import { Badge } from "@/components/ui/badge";
 import { allergenCountLabel } from "@/lib/menu-editor/dish-form";
+import { SUGGESTED_BADGE, suggestedLabel } from "@/lib/menu-editor/import-messages";
 import type { AllergenOption } from "@/lib/menu-editor/types";
 import { cn } from "@/lib/utils";
 
@@ -19,14 +21,21 @@ export function AllergenSelector({
   selected,
   onChange,
   error,
+  suggested,
 }: {
   id: string;
   options: readonly AllergenOption[];
   selected: readonly string[];
   onChange: (codes: string[]) => void;
   error?: string;
+  /**
+   * Códigos que sugirió la IA (importar desde foto): su chip lleva el distintivo «Sugerido por la
+   * IA» aunque se desmarque. Los marcados a mano no lo llevan.
+   */
+  suggested?: readonly string[];
 }) {
   const set = new Set(selected);
+  const suggestedSet = new Set(suggested ?? []);
   const count = options.filter((o) => set.has(o.code)).length;
 
   function toggle(code: string, checked: boolean) {
@@ -49,6 +58,7 @@ export function AllergenSelector({
         {options.map((option) => {
           const checked = set.has(option.code);
           const inputId = `${id}-${option.code}`;
+          const isSuggested = suggestedSet.has(option.code);
           return (
             <label
               key={option.code}
@@ -66,6 +76,7 @@ export function AllergenSelector({
                 value={option.code}
                 checked={checked}
                 onChange={(e) => toggle(option.code, e.target.checked)}
+                aria-label={isSuggested ? suggestedLabel(option.label) : undefined}
                 className="peer sr-only"
               />
               <span
@@ -77,8 +88,16 @@ export function AllergenSelector({
               >
                 <AllergenIcon code={option.code} className="size-4.5" />
               </span>
-              <span className={cn("min-w-0 flex-1 text-[15px] leading-tight", checked ? "font-bold text-primary" : "")}>
-                {option.label}
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                <span className={cn("text-[15px] leading-tight", checked ? "font-bold text-primary" : "")}>
+                  {option.label}
+                </span>
+                {isSuggested ? (
+                  <Badge variant="info" aria-hidden="true" className="h-5 px-2 text-[11px]">
+                    <SparklesIcon />
+                    {SUGGESTED_BADGE}
+                  </Badge>
+                ) : null}
               </span>
               {checked ? <CheckIcon aria-hidden="true" className="mr-1 size-4.5 shrink-0 text-primary" /> : null}
             </label>

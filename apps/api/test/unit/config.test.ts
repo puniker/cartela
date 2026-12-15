@@ -1,3 +1,7 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { loadConfig } from "../../src/config";
@@ -39,6 +43,30 @@ describe("loadConfig", () => {
     expect(config.dailyResetJobEnabled).toBe(false);
     expect(() => loadConfig({ ...base, WEB_REVALIDATE_URL: "no-es-url" })).toThrow("WEB_REVALIDATE_URL");
     expect(() => loadConfig({ ...base, DAILY_RESET_JOB_ENABLED: "quizá" })).toThrow("DAILY_RESET_JOB_ENABLED");
+  });
+
+  it("IA de importar carta: solo activa con AI_BASE_URL, AI_API_KEY y AI_MODEL", () => {
+    expect(loadConfig({ ...base }).ai).toBeNull();
+    expect(loadConfig({ ...base, AI_BASE_URL: "https://ai.test/v1/", AI_API_KEY: "", AI_MODEL: "chat" }).ai).toBeNull();
+    expect(loadConfig({ ...base, AI_BASE_URL: "https://ai.test/v1/", AI_API_KEY: "k", AI_MODEL: "chat" }).ai).toEqual({
+      baseUrl: "https://ai.test/v1",
+      apiKey: "k",
+      model: "chat",
+    });
+  });
+
+  it(".env.example declara las variables de IA sin secreto y la web no conoce AI_API_KEY", () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+    const example = readFileSync(path.join(root, "apps/api/.env.example"), "utf8");
+    expect(example).toMatch(/^AI_BASE_URL=https?:\/\/\S+$/m);
+    expect(example).toMatch(/^AI_API_KEY=$/m);
+    expect(example).toMatch(/^AI_MODEL=\S+$/m);
+
+    const webSrc = path.join(root, "apps/web");
+    const hits = readdirSync(webSrc, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.(tsx?|mjs|json|ts)$/.test(file) && !/node_modules|\.next/.test(file))
+      .filter((file) => readFileSync(path.join(webSrc, file), "utf8").includes("AI_API_KEY"));
+    expect(hits).toEqual([]);
   });
 
   it("TRUST_PROXY: booleano, nº de saltos o lista", () => {

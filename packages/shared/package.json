@@ -22,6 +22,7 @@
     "./api-routes": "./src/api-routes.ts",
     "./qr": "./src/qr.ts",
     "./visits": "./src/visits.ts",
+    "./menu-import": "./src/menu-import.ts",
     "./schemas": "./src/schemas/index.ts"
   },
   "scripts": {

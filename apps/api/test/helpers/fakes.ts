@@ -1,4 +1,6 @@
 import type {
+  AiMenuImage,
+  AiMenuReader,
   Clock,
   EmailMessage,
   EmailSender,
@@ -108,6 +110,22 @@ export class FakeOAuthProvider implements OAuthProvider {
     const identity = this.identities.get(params.code);
     if (!identity) throw new OAuthExchangeError("Código desconocido");
     return identity;
+  }
+}
+
+/** Lector de cartas falso: devuelve lo configurado (o falla) y apunta las fotos recibidas. */
+export class FakeAiMenuReader implements AiMenuReader {
+  readonly calls: AiMenuImage[][] = [];
+  response: unknown = {
+    language: "es",
+    categories: [{ name: "Raciones", dishes: [{ name: "Croquetas", price_cents: 950, allergens: ["gluten", "milk"] }] }],
+  };
+  error: Error | null = null;
+
+  async readMenu(images: readonly AiMenuImage[]): Promise<unknown> {
+    this.calls.push([...images]);
+    if (this.error) throw this.error;
+    return this.response;
   }
 }
 

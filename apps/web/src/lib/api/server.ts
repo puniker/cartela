@@ -25,7 +25,7 @@ type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export type ApiFetchOptions = {
   method?: HttpMethod;
-  /** Se envía como JSON. */
+  /** Se envía como JSON, salvo `FormData` (multipart). */
   body?: unknown;
   /**
    * Token de sesión. `undefined` = el de la cookie `cartela_sesion` (si existe);
@@ -55,7 +55,9 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
     Accept: "application/json",
     "X-Internal-Key": env.internalSecret,
   };
-  if (options.body !== undefined) requestHeaders["Content-Type"] = "application/json";
+  // `FormData` (fotos de «Importar desde foto»): fetch pone el `Content-Type` con su frontera.
+  const isForm = options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) requestHeaders["Content-Type"] = "application/json";
   if (options.token) requestHeaders.Authorization = `Bearer ${options.token}`;
   if (options.clientIp) requestHeaders["X-Client-IP"] = options.clientIp;
 
@@ -64,7 +66,7 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
     response = await fetch(`${env.url}${path}`, {
       method: options.method,
       headers: requestHeaders,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: AbortSignal.timeout(options.timeoutMs),
       // Dentro de `'use cache'` decide la caché de la función; fuera, nunca se cachea.
       ...(options.cacheable ? {} : { cache: "no-store" as const }),

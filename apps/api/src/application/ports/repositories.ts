@@ -98,6 +98,8 @@ export interface CategoryRepository {
   update(businessId: string, categoryId: string, changes: CategoryChanges, at: string): Promise<Category | null>;
   /** `false` si no existe en este negocio. Borra sus platos en cascada. */
   delete(businessId: string, categoryId: string): Promise<boolean>;
+  /** Importar la carta: borra TODAS las categorías del negocio (platos y alérgenos en cascada). Devuelve cuántas. */
+  deleteAll(businessId: string): Promise<number>;
   listIds(businessId: string): Promise<string[]>;
   setPositions(businessId: string, orderedIds: readonly string[], at: string): Promise<void>;
 }
@@ -108,6 +110,9 @@ export interface DishRepository {
   findById(businessId: string, dishId: string): Promise<Dish | null>;
   /** Fotos de los platos de una categoría (para borrarlas con ella). */
   listImagePaths(businessId: string, categoryId: string): Promise<string[]>;
+  /** Fotos de todos los platos del negocio (para borrarlas al sustituir la carta). */
+  listAllImagePaths(businessId: string): Promise<string[]>;
+  count(businessId: string): Promise<number>;
   maxPosition(businessId: string, categoryId: string): Promise<number | null>;
   /** Inserta el plato y sus alérgenos (`dish.allergenCodes`). */
   insert(businessId: string, dish: Dish): Promise<void>;

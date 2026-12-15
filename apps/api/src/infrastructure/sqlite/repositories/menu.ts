@@ -123,6 +123,10 @@ export function createCategoryRepository(db: Db): CategoryRepository {
         .executeTakeFirst();
       return result.numDeletedRows > 0n;
     },
+    async deleteAll(businessId) {
+      const result = await db.deleteFrom("categories").where("business_id", "=", businessId).executeTakeFirst();
+      return Number(result.numDeletedRows);
+    },
     async listIds(businessId) {
       const rows = await db.selectFrom("categories").select("id").where("business_id", "=", businessId).execute();
       return rows.map((row) => row.id);
@@ -194,6 +198,23 @@ export function createDishRepository(db: Db): DishRepository {
         .where("image_path", "is not", null)
         .execute();
       return rows.flatMap((row) => (row.image_path ? [row.image_path] : []));
+    },
+    async listAllImagePaths(businessId) {
+      const rows = await db
+        .selectFrom("dishes")
+        .select("image_path")
+        .where("business_id", "=", businessId)
+        .where("image_path", "is not", null)
+        .execute();
+      return rows.flatMap((row) => (row.image_path ? [row.image_path] : []));
+    },
+    async count(businessId) {
+      const row = await db
+        .selectFrom("dishes")
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .where("business_id", "=", businessId)
+        .executeTakeFirst();
+      return Number(row?.total ?? 0);
     },
     async maxPosition(businessId, categoryId) {
       const row = await db

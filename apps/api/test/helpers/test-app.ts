@@ -12,6 +12,7 @@ import { buildApp } from "../../src/http/app";
 import type { RateLimits } from "../../src/http/plugins/security";
 import { openDatabase } from "../../src/infrastructure/sqlite/database";
 import {
+  FakeAiMenuReader,
   FakeOAuthProvider,
   MemoryEmailSender,
   MemoryPublicMenuCache,
@@ -30,6 +31,7 @@ const GENEROUS: RateLimits = {
   authEmail: { max: 100_000, timeWindow: 60_000 },
   upload: { max: 100_000, timeWindow: 60_000 },
   visit: { max: 100_000, timeWindow: 60_000 },
+  importProposal: { max: 100_000, timeWindow: 60_000 },
 };
 
 export type TestApp = {
@@ -39,6 +41,8 @@ export type TestApp = {
   clock: TestClock;
   emails: MemoryEmailSender;
   oauth: FakeOAuthProvider;
+  /** IA falsa: nunca hay llamadas reales. */
+  ai: FakeAiMenuReader;
   /** Revalidaciones de la carta pública pedidas a la web (sin red). */
   publicMenuCache: MemoryPublicMenuCache;
   storageDir: string;
@@ -64,6 +68,7 @@ export function testConfig(dir: string): AppConfig {
     resend: null,
     emailOutboxDir: null,
     google: null,
+    ai: null,
     docs: { enabled: false, credentials: null },
   };
 }
@@ -90,6 +95,7 @@ export async function createTestApp(
   const emails = new MemoryEmailSender();
   const oauth = new FakeOAuthProvider();
   const publicMenuCache = new MemoryPublicMenuCache();
+  const ai = new FakeAiMenuReader();
 
   const container = createContainer(config, logger, {
     connection,
@@ -97,6 +103,7 @@ export async function createTestApp(
     emails,
     oauth,
     publicMenuCache,
+    ai,
     passwords: fastPasswordHasher(),
     ...options.overrides,
   });
@@ -118,6 +125,7 @@ export async function createTestApp(
     clock,
     emails,
     oauth,
+    ai,
     publicMenuCache,
     storageDir: config.storageDir,
     async close() {

@@ -62,6 +62,11 @@ const nextConfig: NextConfig = {
   // ("soft"). El contrato exige 308 real para slugs antiguos y 404 real.
   // Ver informe de fase 1.
   partialPrefetching: false,
+  experimental: {
+    // «Importar desde foto»: la server action recibe hasta 6 fotos ya reducidas en el navegador
+    // (~4 MB en total; el límite de cuerpo de Vercel es ~4,5 MB). El defecto es 1 MB.
+    serverActions: { bodySizeLimit: "5mb" },
+  },
   images: {
     remotePatterns: [apiFilesPattern],
     dangerouslyAllowLocalIP: apiIsLocal,

@@ -5,6 +5,7 @@ import { createUseCases, type UseCases } from "./application/use-cases";
 import type { AppConfig } from "./config";
 import { Argon2PasswordHasher } from "./infrastructure/crypto/argon2-password-hasher";
 import { RandomTokenGenerator } from "./infrastructure/crypto/random-token-generator";
+import { DisabledAiMenuReader, HttpAiMenuReader } from "./infrastructure/ai/http-ai-menu-reader";
 import { ConsoleEmailSender } from "./infrastructure/email/console-email-sender";
 import { ResendEmailSender } from "./infrastructure/email/resend-email-sender";
 import { DisabledOAuthProvider, GoogleOAuthProvider } from "./infrastructure/oauth/google-oauth-provider";
@@ -15,7 +16,7 @@ import { SystemClock, UuidGenerator } from "./infrastructure/system/system";
 import { WebhookPublicMenuCache } from "./infrastructure/web/webhook-public-menu-cache";
 
 export type ContainerOverrides = Partial<
-  Pick<AppContext, "clock" | "ids" | "tokens" | "passwords" | "emails" | "files" | "oauth" | "publicMenuCache">
+  Pick<AppContext, "clock" | "ids" | "tokens" | "passwords" | "emails" | "files" | "oauth" | "publicMenuCache" | "ai">
 > & {
   /** Conexión ya abierta (tests). */
   connection?: SqliteConnection;
@@ -52,6 +53,7 @@ export function createContainer(config: AppConfig, logger: Logger, overrides: Co
     publicMenuCache:
       overrides.publicMenuCache ??
       new WebhookPublicMenuCache({ url: config.webRevalidateUrl, internalSecret: config.internalSecret }),
+    ai: overrides.ai ?? (config.ai ? new HttpAiMenuReader(config.ai) : new DisabledAiMenuReader()),
     logger,
     settings: {
       webBaseUrl: config.webBaseUrl,

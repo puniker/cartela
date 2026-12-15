@@ -21,6 +21,8 @@ export type RateLimits = {
   upload: RateLimitRule;
   /** Visitas de la carta pública (`POST /v1/public/menus/:slug/visits`). */
   visit: RateLimitRule;
+  /** Propuesta de importación de la carta desde fotos (llama a un servicio de IA de pago). */
+  importProposal: RateLimitRule;
 };
 
 const MINUTE_MS = 60 * 1000;
@@ -31,6 +33,7 @@ export const DEFAULT_RATE_LIMITS: RateLimits = {
   authEmail: { max: 5, timeWindow: MINUTE_MS },
   upload: { max: 30, timeWindow: MINUTE_MS },
   visit: { max: 30, timeWindow: MINUTE_MS },
+  importProposal: { max: 6, timeWindow: 10 * MINUTE_MS },
 };
 
 /**
