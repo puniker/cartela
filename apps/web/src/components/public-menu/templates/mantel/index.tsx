@@ -22,8 +22,8 @@ import manifest from "./manifest";
 
 /*
  * Mantel (diseño ecEiO / gl1GR / xmNco): cabecera con la marca del local y el selector de idioma,
- * pestañas de categoría fijas (anclas; la activa la marca `MenuEnhancements` con el scroll),
- * secciones con platos en lista, puntos guía hasta el precio y foto pequeña a la derecha. La hoja
+ * pestañas de categoría fijas (sustituyen el contenido: `MenuEnhancements` muestra solo la elegida;
+ * sin JS son anclas y se ven todas), una sección a la vez con platos en lista, puntos guía hasta el precio y foto pequeña a la derecha. La hoja
  * de idiomas es una vista `sheet` (shared/menu-views.ts). Sin islas propias: universal.
  */
 
@@ -65,10 +65,20 @@ function Dish({ dish, lang, texts }: { dish: DishView; lang: AppLanguage; texts:
   );
 }
 
-function Section({ category, lang, texts }: { category: CategoryView; lang: AppLanguage; texts: MenuTexts }) {
+function Section({
+  category,
+  lang,
+  texts,
+  hidden,
+}: {
+  category: CategoryView;
+  lang: AppLanguage;
+  texts: MenuTexts;
+  hidden: boolean;
+}) {
   const titleId = `${category.anchorId}-h`;
   return (
-    <section id={category.anchorId} aria-labelledby={titleId} className="pt-6">
+    <section id={category.anchorId} aria-labelledby={titleId} hidden={hidden} data-tab-section="" className="pt-6">
       <div className="flex items-end justify-between gap-3 pb-2">
         <h2
           id={titleId}
@@ -95,7 +105,7 @@ function CategoryTabs({ categories, label }: { categories: readonly CategoryView
   if (categories.length < 2) return null;
   return (
     <nav aria-label={label} className="pm-nav sticky top-0 z-20 border-b bg-background/95 backdrop-blur-sm">
-      <ul data-menu-nav="" className="pm-scroll-x pm-fade-end mx-auto flex max-w-2xl gap-[22px] px-5">
+      <ul data-menu-nav="" data-menu-tabs="" className="pm-scroll-x pm-fade-end mx-auto flex max-w-2xl gap-[22px] px-5">
         {categories.map((category, index) => (
           <li key={category.id} className="shrink-0 last:pr-6">
             <a
@@ -153,8 +163,14 @@ export function MantelMenu({ business, lang, view, texts, colors, font, logoUrl 
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-8">
         <UntranslatedNote view={view} lang={lang} texts={texts} className="mt-5" />
-        {view.categories.map((category) => (
-          <Section key={category.id} category={category} lang={lang} texts={texts} />
+        {/* Pestañas: solo se ve la categoría elegida (la primera al cargar). Sin JS se ven todas. */}
+        {view.categories.length > 1 ? (
+          <noscript>
+            <style>{"[data-tab-section][hidden]{display:block !important}"}</style>
+          </noscript>
+        ) : null}
+        {view.categories.map((category, index) => (
+          <Section key={category.id} category={category} lang={lang} texts={texts} hidden={view.categories.length > 1 && index > 0} />
         ))}
       </main>
 

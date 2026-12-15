@@ -38,3 +38,17 @@ Sin hacer:
   - No he abierto uno a uno los tests de manifiestos, de Diseño ni de lib/design y lib/public-menu para comprobar los criterios 1 a 6 y 9. Lo que sé es que están en el gate verde, que incluye editable-params.test.ts, design-editor.test.tsx, preview-design.test.ts y template-design.test.ts.
   - El árbol ya tenía casi todo el trabajo sin confirmar cuando empezó el implementer, y él lo reconoce. En las carpetas mantel, noche y manana solo cambian los manifiestos.
 - **host** (gate ok): Gate del host en verde: sh harness/gate.sh
+
+## Ronda 2 · 2026-12-15 15:56 UTC · fix: cambios de la revisión de plantillas-carta-rediseno
+
+- **human** (changes): Revisión humana: En Mantel, al pulsar una categoría en las pestañas no quiero que haga scroll como un ancla a su sección: quiero que se sustituya el contenido, es decir, que se muestren solo los platos de la categoría elegida en lugar de toda la carta.
+- **implementer** (passing · 28 turnos · 0.42 USD · 5 denegaciones): En Mantel, al pulsar una pestaña de categoría ya no se hace scroll a un ancla: se muestran solo los platos de esa categoría. Al cargar sale la primera, o la del hash de la URL si hay uno. Al cambiar de pestaña, si la página estaba más abajo de donde empieza el contenido, vuelve ahí. Sin JavaScript el servidor deja las demás secciones con `hidden` y un `<noscript>` las muestra todas, así que las anclas siguen valiendo. Noche y Mañana mantienen su comportamiento.
+  - pnpm --filter @cartela/web exec vitest run src/components/public-menu -> 5 ficheros, 110 tests pasan (incluye el nuevo mantel/tabs.test.tsx)
+  - sh harness/gate.sh -> gate en verde (lint, typecheck y tests: shared 332, api 465, web 1806 pasan)
+- **validator** (accept · 5 turnos · 0.15 USD): El gate termina en verde. El último cambio, las pestañas de Mantel que muestran solo la categoría elegida, está bien implementado y tiene test. No he abierto la carta en un navegador ni la he comparado con los PNG de Pencil, y la validación de pantallas la hará la revisión humana.
+  - sh harness/gate.sh → «✓ gate en verde»: lint y typecheck OK; tests shared 332, api 465 y web 1806 (76 ficheros), todos pasan.
+  - git status: el cambio sin commitear es menu-enhancements.tsx, mantel/index.tsx, feature_list.json y el test nuevo mantel/tabs.test.tsx. Solo se toca apps/web; no hay cambios en apps/api ni packages/shared ni migraciones nuevas.
+  - templates/ solo contiene _base, manana, mantel, noche y los ficheros comunes. Las carpetas escaparate y deslizable están eliminadas y grep no encuentra referencias en apps, packages ni design/plantillas-carta.md.
+  - Revisión del diff de pestañas en Mantel: solo se activa con el atributo data-menu-tabs, así que Noche y Mañana mantienen su comportamiento por scroll. Un hash sin sección, como #qr, cae a la primera categoría. Sin JS, el <noscript> con estilo hace visibles todas las secciones y las anclas siguen valiendo. aria-current se actualiza al cambiar de pestaña. Si solo hay una categoría no se oculta nada. Los listeners usan signal, así que se limpian.
+  - Los criterios de manifiestos, ids fuera de templates/<id>/ y catalog.ts, controles del editor de Diseño, conformance y catalog-coherence quedan cubiertos por los tests del gate (editable-params.test.ts, catalog-coherence.test.ts, conformance.test.tsx y design-editor.test.tsx), que pasan.
+- **host** (gate ok): Gate del host en verde: sh harness/gate.sh
