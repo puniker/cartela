@@ -4,7 +4,7 @@ import type { MenuFont } from "@cartela/shared/business";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { autoFontLine, FONT_CLASSES, FONT_OPTIONS, shownFont } from "@/lib/design/draft";
+import { autoFontLine, FONT_CLASSES, FONT_NAMES, FONT_OPTIONS, isFontIgnored, shownFont } from "@/lib/design/draft";
 import type { MenuTemplateId } from "@/lib/public-menu/template";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,7 @@ export function FontPicker({
   onChange,
   template,
   templateName,
+  allowed,
   labelledBy,
   error,
 }: {
@@ -30,11 +31,24 @@ export function FontPicker({
   /** Plantilla del borrador: da la letra en automático. */
   template: MenuTemplateId;
   templateName: string;
+  /** Letras que la plantilla permite (`manifest.editable.fonts`). Solo se pintan estas. */
+  allowed: readonly MenuFont[];
   /** Id del título de la tarjeta (nombre accesible del grupo). */
   labelledBy: string;
   error?: string | null;
 }) {
   const shown = shownFont(value, template);
+  const options = FONT_OPTIONS.filter((option) => allowed.includes(option.value));
+  if (options.length === 0) return null;
+  const ignored = isFontIgnored(value, template);
+  const fixed = options.length === 1;
+  const help = fixed
+    ? `${templateName} usa una letra fija: ${FONT_NAMES[options[0]!.value]}.`
+    : ignored
+      ? `Tu letra elegida no se usa en ${templateName}; se muestra la de la plantilla. No se pierde.`
+      : value === null
+        ? autoFontLine(template, templateName)
+        : "La has elegido tú; no cambia al cambiar de plantilla.";
 
   return (
     <div className="flex flex-col gap-3">
@@ -43,9 +57,12 @@ export function FontPicker({
         aria-labelledby={labelledBy}
         aria-describedby={error ? `${HELP_ID} ${ERROR_ID}` : HELP_ID}
         aria-invalid={error ? true : undefined}
-        className="grid gap-2 sm:grid-cols-3 sm:gap-3"
+        className={cn(
+          "grid gap-2 sm:gap-3",
+          options.length >= 3 ? "sm:grid-cols-3" : options.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-1",
+        )}
       >
-        {FONT_OPTIONS.map((option) => {
+        {options.map((option) => {
           const selected = option.value === shown;
           return (
             <label
@@ -83,9 +100,9 @@ export function FontPicker({
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <p id={HELP_ID} className="text-[13px] text-muted-foreground">
-          {value === null ? autoFontLine(template, templateName) : "La has elegido tú; no cambia al cambiar de plantilla."}
+          {help}
         </p>
-        {value !== null ? (
+        {value !== null && !fixed ? (
           <Button type="button" variant="link" size="xs" className="h-11 px-0 md:h-8" onClick={() => onChange(null)}>
             Usar la de la plantilla
           </Button>

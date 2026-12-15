@@ -12,6 +12,7 @@ export default defineMenuTemplate({
   description: "Restaurante: lista larga con pestañas de categoría y foto pequeña opcional.",
   ground: { tone: "light", background: "#FFFFFF" },
   headingFont: "serif",
+  editable: { primary: true, accent: true, background: true, fonts: ["serif", "rounded", "sans"] },
   contract: MENU_TEMPLATE_CONTRACT,
   isDefault: true,
   loadMenu: () => import("./index").then((m) => m.MantelMenu),

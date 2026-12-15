@@ -30,7 +30,7 @@ export const QR_POSTER_TEMPLATES: readonly QrPosterTemplate[] = Object.freeze([
   {
     id: "cartel-a4",
     name: "Cartel A4",
-    description: "Para la puerta, el escaparate o la barra.",
+    description: "Para la puerta, la ventana o la barra.",
     tip: "Imprime a tamaño real (100 %), sin «Ajustar a la página».",
     widthMm: 210,
     heightMm: 297,

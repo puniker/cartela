@@ -9,7 +9,9 @@ import { getLogoUrl } from "@/lib/api/files";
 import { DEFAULT_PRIMARY, normalizeOptionalHex } from "@/lib/menu-colors";
 import {
   defaultMenuFont,
+  getMenuTemplateEditable,
   MENU_TEMPLATE_MANIFESTS,
+  resolveMenuFont,
   resolveMenuTemplate,
   toMenuFont,
   type MenuTemplateId,
@@ -51,12 +53,10 @@ export function savedDesignDraft(
   >,
 ): DesignPreviewDraft {
   const values = designValuesFrom(business);
+  const template = resolveMenuTemplate(values.template);
   return {
-    template: resolveMenuTemplate(values.template),
-    primary: values.primary,
-    accent: values.accent,
-    background: values.background,
-    font: values.font,
+    template,
+    ...previewDesignFor(template, values),
     logoUrl: getLogoUrl(business.logo_path),
   };
 }
@@ -145,9 +145,9 @@ export const FONT_CLASSES: Record<MenuFont, string> = {
   rounded: "font-rounded",
 };
 
-/** Letra marcada en el selector: la elegida o, en automático, la de la plantilla. */
+/** Letra marcada en el selector: la elegida (si la plantilla la permite) o, si no, la de la plantilla. */
 export function shownFont(font: MenuFont | null, template: MenuTemplateId): MenuFont {
-  return font ?? defaultMenuFont(template);
+  return resolveMenuFont(template, font);
 }
 
 /** Línea de ayuda en automático: «Automático: la letra de Mantel (Clásica).» */
@@ -174,4 +174,26 @@ export function previewSummary(input: {
     `letra ${fontName}${input.hasLogo ? ", con logo" : ""}. ` +
     "Es tu carta con los cambios sin guardar, dentro de un móvil."
   );
+}
+
+/**
+ * Lo que sale hacia la vista previa: solo los parámetros que la plantilla declara. El resto va como
+ * automático (`null`; el color del local, el por defecto) y el borrador no se toca.
+ */
+export function previewDesignFor(
+  template: MenuTemplateId,
+  draft: Pick<DesignValues, "primary" | "accent" | "background" | "font">,
+): Pick<DesignPreviewDraft, "primary" | "accent" | "background" | "font"> {
+  const editable = getMenuTemplateEditable(template);
+  return {
+    primary: editable.primary ? draft.primary : DEFAULT_PRIMARY,
+    accent: editable.accent ? draft.accent : null,
+    background: editable.background ? draft.background : null,
+    font: draft.font !== null && editable.fonts.includes(draft.font) ? draft.font : null,
+  };
+}
+
+/** El `font` guardado no lo permite la plantilla: se usa la de la plantilla sin perderlo. */
+export function isFontIgnored(font: MenuFont | null, template: MenuTemplateId): boolean {
+  return font !== null && !getMenuTemplateEditable(template).fonts.includes(font);
 }

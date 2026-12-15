@@ -33,8 +33,6 @@
   ],
   "exclude": [
     "node_modules",
-    ".next/dev",
-    "src/components/public-menu/templates/escaparate",
-    "src/components/public-menu/templates/deslizable"
+    ".next/dev"
   ]
 }

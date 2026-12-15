@@ -12,7 +12,7 @@ import {
   menuPath,
   normalizeRouteSlug,
 } from "@/lib/public-menu/routing";
-import { getMenuTemplateGround } from "@/lib/public-menu/template";
+import { getMenuTemplateGround, resolveMenuDesign } from "@/lib/public-menu/template";
 import type { PublicMenu as PublicMenuData } from "@/lib/public-menu/types";
 
 import { MenuVisitBeacon } from "./_components/menu-visit-beacon";
@@ -90,10 +90,16 @@ export async function generateViewport({ params }: PageProps<"/c/[slug]/[lang]">
   const { business } = (await resolveMenu(params)).menu;
   // Barra del navegador con el color principal del local, derivado con la paleta fija de la
   // plantilla y los colores del negocio (un solo valor: la carta no tiene claro ni oscuro).
-  const colors = deriveMenuColors(business.primaryColor, {
-    ground: getMenuTemplateGround(business.templateId),
+  const design = resolveMenuDesign(business.templateId, {
+    primary: business.primaryColor,
     accent: business.accentColor,
     background: business.backgroundColor,
+    font: business.fontFamily,
+  });
+  const colors = deriveMenuColors(design.primary, {
+    ground: getMenuTemplateGround(business.templateId),
+    accent: design.accent,
+    background: design.background,
   });
   return { themeColor: colors.primary };
 }

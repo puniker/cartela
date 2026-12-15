@@ -9,7 +9,7 @@ import { MENU_THUMBNAIL_COMPONENTS } from "@/components/public-menu/templates/th
 import { Badge } from "@/components/ui/badge";
 import { comingSoonThumbnail, type ComingSoonThumbnail } from "@/lib/design/coming-soon-templates";
 import { deriveMenuColors } from "@/lib/menu-colors";
-import { getMenuTemplateGround, resolveMenuFont, type MenuTemplateId } from "@/lib/public-menu/template";
+import { getMenuTemplateGround, resolveMenuDesign, type MenuTemplateId } from "@/lib/public-menu/template";
 import { templateGallery } from "@/lib/settings/template-picker";
 import type { TemplateOption } from "@/lib/settings/validation";
 import { cn } from "@/lib/utils";
@@ -205,18 +205,19 @@ function TemplateThumbnail({
   businessName: string;
   logoUrl: string | null;
 }) {
+  const design = resolveMenuDesign(id, { ...colors, font });
   const Thumbnail = MENU_THUMBNAIL_COMPONENTS[id];
   if (!Thumbnail) return <GenericThumbnail />;
   return (
     // Carga diferida: mientras llega, la genérica (mismo tamaño, sin saltos de maquetación).
     <Suspense fallback={<GenericThumbnail />}>
       <Thumbnail
-        colors={deriveMenuColors(colors.primary, {
+        colors={deriveMenuColors(design.primary, {
           ground: getMenuTemplateGround(id),
-          accent: colors.accent,
-          background: colors.background,
+          accent: design.accent,
+          background: design.background,
         })}
-        font={resolveMenuFont(id, font)}
+        font={design.font}
         name={businessName}
         logoUrl={logoUrl}
       />

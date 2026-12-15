@@ -24,7 +24,7 @@ import manifest from "./manifest";
 
 /*
  * Mañana (diseño QDXBj / HTDpD): cabecera con la marca del local, chips de categoría con icono
- * fijos arriba (anclas; el activo lo marca `MenuEnhancements`), rejilla de tarjetas a 2 columnas
+ * fijos arriba (sustituyen el contenido: `MenuEnhancements` muestra solo la elegida; sin JS son anclas y se ven todas), rejilla de tarjetas a 2 columnas
  * y ficha de cada plato en una hoja inferior (`#p-<id>`, vista `sheet` de shared/menu-views.ts;
  * sin JS, con `:target`). Sin foto, la tarjeta pone el nombre sobre un bloque del tono suave del
  * local (`--pm-primary-soft` con `--pm-primary-text`, ≥ 4.5:1 garantizado por `deriveMenuColors`).
@@ -179,7 +179,7 @@ function CategoryChips({ categories, label }: { categories: readonly CategoryVie
   if (categories.length < 2) return null;
   return (
     <nav aria-label={label} className="pm-nav sticky top-0 z-20 bg-background/95 backdrop-blur-sm">
-      <ul data-menu-nav="" className="pm-scroll-x pm-fade-end mx-auto flex max-w-3xl gap-2 px-5 py-2.5">
+      <ul data-menu-nav="" data-menu-tabs="" className="pm-scroll-x pm-fade-end mx-auto flex max-w-3xl gap-2 px-5 py-2.5">
         {categories.map((category, index) => (
           <li key={category.id} className="shrink-0 last:pr-6">
             <a
@@ -202,10 +202,20 @@ function CategoryChips({ categories, label }: { categories: readonly CategoryVie
   );
 }
 
-function Section({ category, texts, first }: { category: CategoryView; texts: MenuTexts; first: boolean }) {
+function Section({
+  category,
+  texts,
+  first,
+  hidden,
+}: {
+  category: CategoryView;
+  texts: MenuTexts;
+  first: boolean;
+  hidden: boolean;
+}) {
   const titleId = `${category.anchorId}-h`;
   return (
-    <section id={category.anchorId} aria-labelledby={titleId} className="pt-5">
+    <section id={category.anchorId} aria-labelledby={titleId} hidden={hidden} data-tab-section="" className="pt-5">
       <h2
         id={titleId}
         lang={langOf(category.name)}
@@ -263,8 +273,20 @@ export function MananaMenu({ business, lang, view, texts, colors, font, logoUrl 
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pb-8">
         <UntranslatedNote view={view} lang={lang} texts={texts} className="mt-4" />
+        {/* Chips: solo se ve la categoría elegida (la primera al cargar). Sin JS se ven todas. */}
+        {view.categories.length > 1 ? (
+          <noscript>
+            <style>{"[data-tab-section][hidden]{display:block !important}"}</style>
+          </noscript>
+        ) : null}
         {view.categories.map((category, i) => (
-          <Section key={category.id} category={category} texts={texts} first={i === 0} />
+          <Section
+            key={category.id}
+            category={category}
+            texts={texts}
+            first={i === 0}
+            hidden={view.categories.length > 1 && i > 0}
+          />
         ))}
       </main>
 

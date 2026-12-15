@@ -3,7 +3,7 @@ import type { AppLanguage } from "@cartela/shared/languages";
 import { getLogoUrl } from "@/lib/api/files";
 import { deriveMenuColors } from "@/lib/menu-colors";
 import { getMenuTexts } from "@/lib/public-menu/menu-i18n";
-import { getMenuTemplateGround, resolveMenuFont, resolveMenuTemplate } from "@/lib/public-menu/template";
+import { getMenuTemplateGround, resolveMenuDesign, resolveMenuTemplate } from "@/lib/public-menu/template";
 import type { AllergenCatalogEntry, PublicMenu as PublicMenuData } from "@/lib/public-menu/types";
 import { buildMenuView } from "@/lib/public-menu/view-model";
 
@@ -30,10 +30,17 @@ export function PublicMenu({
 }) {
   const { business } = menu;
   const template = resolveMenuTemplate(business.templateId);
-  const colors = deriveMenuColors(business.primaryColor, {
-    ground: getMenuTemplateGround(template),
+  // Solo cuenta lo que la plantilla declara editable; el resto se queda en la BD sin aplicarse.
+  const design = resolveMenuDesign(template, {
+    primary: business.primaryColor,
     accent: business.accentColor,
     background: business.backgroundColor,
+    font: business.fontFamily,
+  });
+  const colors = deriveMenuColors(design.primary, {
+    ground: getMenuTemplateGround(template),
+    accent: design.accent,
+    background: design.background,
   });
   const Template = MENU_TEMPLATE_COMPONENTS[template];
 
@@ -44,7 +51,7 @@ export function PublicMenu({
       view={buildMenuView(menu, lang, allergenCatalog)}
       texts={getMenuTexts(lang)}
       colors={colors}
-      font={resolveMenuFont(template, business.fontFamily)}
+      font={design.font}
       logoUrl={logoUrl === undefined ? getLogoUrl(business.logoPath) : logoUrl}
     />
   );
