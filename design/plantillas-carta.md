@@ -321,7 +321,21 @@ Títulos = nombre del local, categorías y nombres de plato. El resto (descripci
 | `sans` | Moderna | la display de la plantilla (`--pm-font-display`): Big Shoulders en Noche; en Mantel y Mañana, **Hanken Grotesk en negrita** (sin descarga extra) |
 | `rounded` | Redondeada | Nunito |
 
-`resolveMenuFont(plantilla, font_family)` da la familia efectiva, que va en `data-menu-font`; `menu-colors.css` la convierte en `--pm-font-heading`.
+`resolveMenuFont(plantilla, font_family)` da la familia efectiva, que va en `data-menu-font`; `menu-colors.css` la convierte en `--pm-font-heading`. Una letra que la plantilla no permite se ignora y se usa su `headingFont`.
+
+### 3.5 Parámetros que declara cada plantilla (`editable`)
+
+El manifiesto declara qué personaliza el admin en Diseño: `editable: { primary, accent, background, fonts }` (`templates/define-template.ts`). Sin declaración no hay nada editable.
+
+| Plantilla | Color | Acento | Fondo | Letras permitidas |
+|---|---|---|---|---|
+| Mantel | sí | sí | sí | serif, rounded, sans |
+| Mañana | sí | sí | sí | serif, rounded, sans |
+| Noche | sí | sí | no (paleta oscura fija) | serif, rounded, sans |
+
+- Diseño muestra solo esos controles (y, si no hay ninguno, el aviso «Esta plantilla no se personaliza.»). La vista previa, «Ver como cliente», las miniaturas y la carta pública aplican solo lo declarado (`resolveMenuDesign`, `previewDesignFor`).
+- Lo no declarado **no se borra**: `businesses.primary_color`, `accent_color`, `background_color` y `font_family` se conservan y se recuperan al volver a una plantilla que los admite. Sin migración ni cambios de API.
+- Añadir una plantilla: copiar una carpeta de `templates/`, una línea en `catalog.ts` y la fila en BD (`templates/README.md`).
 
 ---
 

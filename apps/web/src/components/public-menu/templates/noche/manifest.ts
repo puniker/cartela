@@ -13,6 +13,8 @@ export default defineMenuTemplate({
   description: "Bar de copas: índice de categorías, fichas con foto grande y siempre oscura.",
   ground: { tone: "dark", background: "#14101C" },
   headingFont: "sans",
+  // Paleta oscura fija: sin fondo editable.
+  editable: { primary: true, accent: true, background: false, fonts: ["serif", "rounded", "sans"] },
   contract: MENU_TEMPLATE_CONTRACT,
   loadMenu: () => import("./index").then((m) => m.NocheMenu),
   loadThumbnail: () => import("./thumbnail").then((m) => m.NocheThumbnail),

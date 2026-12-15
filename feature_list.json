@@ -382,7 +382,7 @@
       "diseno-carta"
     ],
     "ui": true,
-    "status": "specified",
+    "status": "accepted",
     "verification": [
       "Mantel, Noche y Mañana se ajustan a las pantallas de la página «07 · Carta pública» (portada, categoría, ficha, idioma, final, estados) en móvil. La revisión humana lo comprueba con los PNG de design/rediseno/export/07-carta-publica/; las diferencias que se aceptan quedan anotadas en docs/features/plantillas-carta-rediseno/",
       "Cada manifiesto declara sus parámetros editables (color, acento, fondo, letra y valores de letra permitidos): Mantel y Mañana los cuatro con serif, rounded y sans; Noche color, acento y letra, sin fondo. Un test de coherencia lo comprueba",
@@ -394,7 +394,22 @@
       "conformance.test.tsx y catalog-coherence.test.ts pasan, con contraste AA, objetivos de 44 px, alérgenos con icono y texto, agotados y pie «hecha con Cartela» al final",
       "pnpm lint && pnpm typecheck && pnpm test sin errores y sh harness/gate.sh termina en verde"
     ],
-    "evidence": [],
-    "notes": "Spec aprobada; lista para run."
+    "evidence": [
+      "sh harness/gate.sh -> gate en verde (lint, typecheck y tests: shared 332, api 465, web 1805 pasan)",
+      "pnpm --filter @cartela/web typecheck -> sin errores",
+      "pnpm --filter @cartela/web test -> 75 ficheros, 1805 tests pasan",
+      "rg escaparate|deslizable en apps/web/src -> sin resultados",
+      "Validator independiente: El gate pasa y se cumple todo lo comprobable por código: los manifiestos declaran sus parámetros editables, Diseño, la vista previa y la carta los filtran, y las carpetas escaparate y deslizable están eliminadas. No he podido comprobar el criterio 1, el ajuste visual contra los PNG de la página 07, porque lo hace la revisión humana. En el diff de las tres plantillas solo cambian los manifiestos, así que ese ajuste no se ha hecho. La persona que revise debe comparar las pantallas y anotar las diferencias aceptadas en docs/features/plantillas-carta-rediseno/.",
+      "sh harness/gate.sh → «gate en verde». Los tests pasan: shared 332, api 465 y web 1805. Lint y typecheck pasan en los tres paquetes.",
+      "Grep de «escaparate|deslizable» (sin distinguir mayúsculas) en apps/web/src → 0 coincidencias. git status muestra las dos carpetas borradas.",
+      "git diff 43ca48c601 --stat -- apps/api packages/shared → vacío. No hay migración nueva ni cambios de contrato.",
+      "Grep de los ids mantel, noche y manana entre comillas en apps/web/src → solo aparecen en los tres manifiestos, en tests y en un literal no relacionado en lib/visits/view-model.ts, la franja horaria «noche» de las visitas.",
+      "noche/manifest.ts declara editable { primary: true, accent: true, background: false, fonts: serif, rounded y sans } y mantiene el id noche.",
+      "git diff 43ca48c601 --stat -- docs feature_list.json → solo cambian feature_list.json y docs/features/plantillas-carta-rediseno/design.md. README.md de las plantillas y design/plantillas-carta.md también están en el diff.",
+      "No he abierto uno a uno los tests de manifiestos, de Diseño ni de lib/design y lib/public-menu para comprobar los criterios 1 a 6 y 9. Lo que sé es que están en el gate verde, que incluye editable-params.test.ts, design-editor.test.tsx, preview-design.test.ts y template-design.test.ts.",
+      "El árbol ya tenía casi todo el trabajo sin confirmar cuando empezó el implementer, y él lo reconoce. En las carpetas mantel, noche y manana solo cambian los manifiestos.",
+      "Gate del host en verde (sh harness/gate.sh)"
+    ],
+    "notes": "Aceptada en la ronda 1; pendiente de revisión humana."
   }
 ]

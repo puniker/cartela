@@ -12,6 +12,7 @@ export default defineMenuTemplate({
   description: "Cafetería y zumos: tarjetas en rejilla, chips con icono y ficha en hoja inferior.",
   ground: { tone: "light", background: "#F3F7EF" },
   headingFont: "rounded",
+  editable: { primary: true, accent: true, background: true, fonts: ["serif", "rounded", "sans"] },
   contract: MENU_TEMPLATE_CONTRACT,
   loadMenu: () => import("./index").then((m) => m.MananaMenu),
   loadThumbnail: () => import("./thumbnail").then((m) => m.MananaThumbnail),

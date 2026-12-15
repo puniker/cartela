@@ -9,7 +9,11 @@
  */
 import { MENU_FONTS, type MenuFont } from "@cartela/shared/business";
 
-import type { MenuTemplateManifest } from "@/components/public-menu/templates/define-template";
+import {
+  editableParamsOf,
+  type MenuTemplateEditable,
+  type MenuTemplateManifest,
+} from "@/components/public-menu/templates/define-template";
 import {
   MENU_TEMPLATE_MANIFESTS,
   type ImplementedMenuTemplate,
@@ -72,7 +76,39 @@ export function toMenuFont(value: unknown): MenuFont | null {
   return (MENU_FONTS as readonly unknown[]).includes(value) ? (value as MenuFont) : null;
 }
 
-/** Tipografía efectiva de los títulos: la elegida o, si no hay (o no es válida), la de la plantilla. */
+/** Tipografía efectiva de los títulos: la elegida si es válida y la plantilla la permite; si no, la de la plantilla. */
 export function resolveMenuFont(template: string | null | undefined, font: string | null | undefined): MenuFont {
-  return toMenuFont(font) ?? defaultMenuFont(template);
+  const chosen = toMenuFont(font);
+  return chosen !== null && getMenuTemplateEditable(template).fonts.includes(chosen) ? chosen : defaultMenuFont(template);
+}
+
+/** Parámetros que Diseño deja editar en una plantilla (nada si no los declara); id no implementado → los de la de respaldo. */
+export function getMenuTemplateEditable(id: string | null | undefined): MenuTemplateEditable {
+  return editableParamsOf(getMenuTemplate(id) ?? DEFAULT_MANIFEST);
+}
+
+/** Valores de diseño del negocio tal como están guardados (`null` = automático). */
+export type MenuDesignValues = {
+  primary: string | null | undefined;
+  accent: string | null | undefined;
+  background: string | null | undefined;
+  font: string | null | undefined;
+};
+
+/**
+ * Diseño efectivo de la carta: ignora lo que la plantilla no declara (color, acento y fondo → `null`;
+ * letra no permitida → `headingFont`). No toca la BD: el valor guardado se conserva.
+ */
+export function resolveMenuDesign(
+  template: string | null | undefined,
+  values: MenuDesignValues,
+): { primary: string | null; accent: string | null; background: string | null; font: MenuFont } {
+  const editable = getMenuTemplateEditable(template);
+  const font = toMenuFont(values.font);
+  return {
+    primary: editable.primary ? (values.primary ?? null) : null,
+    accent: editable.accent ? (values.accent ?? null) : null,
+    background: editable.background ? (values.background ?? null) : null,
+    font: font !== null && editable.fonts.includes(font) ? font : defaultMenuFont(template),
+  };
 }

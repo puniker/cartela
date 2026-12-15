@@ -14,6 +14,7 @@ import {
   comingSoonBarText,
   designPatch,
   designValuesFrom,
+  previewDesignFor,
   previewSummary,
   TEMPLATE_NAMES,
   type DesignValues,
@@ -21,7 +22,13 @@ import {
 import type { DesignPreviewDraft } from "@/lib/design/preview-protocol";
 import { NETWORK_ERROR } from "@/lib/errors";
 import { menuPath } from "@/lib/public-menu/routing";
-import { getMenuTemplateGround, isMenuTemplateId, resolveMenuTemplate } from "@/lib/public-menu/template";
+import {
+  getMenuTemplateEditable,
+  getMenuTemplateGround,
+  isMenuTemplateId,
+  resolveMenuTemplate,
+} from "@/lib/public-menu/template";
+import { cn } from "@/lib/utils";
 import { getColorPreview } from "@/lib/settings/appearance";
 import { updateBusinessSettingsAction } from "@/lib/settings/actions";
 import { templateNameOf } from "@/lib/settings/template-picker";
@@ -42,7 +49,6 @@ const NOTICES = {
   primary: "Hemos ajustado un poco el tono en los textos para que se lean bien en el móvil.",
   accent: "Hemos ajustado un poco el tono del acento para que se lea bien sobre el fondo.",
   background: "Hemos aclarado u oscurecido un poco el fondo para que el texto se lea bien.",
-  backgroundToned: "Esta plantilla es oscura: usamos una versión oscura de este color.",
 } as const;
 
 /** `lg` de Tailwind: la columna lateral de la vista previa está visible. */
@@ -104,9 +110,16 @@ export function DesignEditor({
   const savedName = nameOf(saved.template);
   const viewingName = viewing ? nameOf(viewing) : null;
 
+  // Lo que la plantilla del borrador deja personalizar (manifiesto; el editor no conoce ids).
+  const editable = getMenuTemplateEditable(template);
+  const hasColorControls = editable.primary || editable.accent || editable.background;
   const colorPreview = useMemo(
-    () => getColorPreview(draft.primary, template, { accent: draft.accent, background: draft.background }),
-    [draft.primary, draft.accent, draft.background, template],
+    () =>
+      getColorPreview(draft.primary, template, {
+        accent: editable.accent ? draft.accent : null,
+        background: editable.background ? draft.background : null,
+      }),
+    [draft.primary, draft.accent, draft.background, template, editable.accent, editable.background],
   );
   const ground = getMenuTemplateGround(template);
   const logoUrl = getLogoUrl(business.logo_path);
@@ -147,7 +160,14 @@ export function DesignEditor({
       try {
         const result = await updateBusinessSettingsAction(business.id, patch);
         if (!result.ok) {
-          fail(result.error, result.fieldErrors ?? {});
+          // Un error de un campo sin control visible va al error general.
+          const errors = result.fieldErrors ?? {};
+          const hidden =
+            (!editable.primary && errors.primary_color) ||
+            (!editable.accent && errors.accent_color) ||
+            (!editable.background && errors.background_color) ||
+            (editable.fonts.length === 0 && errors.font_family);
+          fail(hidden ? hidden : result.error, errors);
           return;
         }
         // Lo guardado pasa a ser el borrador, con los valores normalizados por la API.
@@ -167,22 +187,19 @@ export function DesignEditor({
   const previewDraft = useMemo<DesignPreviewDraft>(
     () => ({
       template,
-      primary: draft.primary,
-      accent: draft.accent,
-      background: draft.background,
-      font: draft.font,
+      ...previewDesignFor(template, draft),
       logoUrl,
     }),
-    [template, draft.primary, draft.accent, draft.background, draft.font, logoUrl],
+    [template, draft, logoUrl],
   );
   const previewProps = {
     draft: previewDraft,
     summary: previewSummary({
       templateName,
-      primary: draft.primary,
-      accent: draft.accent,
-      background: draft.background,
-      font: draft.font,
+      primary: previewDraft.primary,
+      accent: previewDraft.accent,
+      background: previewDraft.background,
+      font: previewDraft.font,
       hasLogo: logoUrl !== null,
     }),
     menuUrl: menuPath(business.slug, lang),
@@ -226,67 +243,82 @@ export function DesignEditor({
             </div>
           </DesignCard>
 
-          <DesignCard
-            id="diseno-color"
-            title="Color del local"
-            description="Se usa en títulos, botones y detalles. Lo ajustamos para que siempre se lea bien."
-          >
-            <BrandColorPicker
-              idPrefix="diseno-color"
-              labelledBy="diseno-color-titulo"
-              describedBy="diseno-color-descripcion"
-              swatches={COLOR_SWATCHES}
-              value={draft.primary}
-              onChange={(hex) => update({ primary: hex })}
-              error={fieldErrors.primary_color}
-              notice={colorPreview.primaryAdjusted ? NOTICES.primary : null}
-            />
-            <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
-              <AutoColorSelect
-                idPrefix="diseno-acento"
-                label="Color de acento"
-                help="Automático: sale del color del local."
-                swatches={COLOR_SWATCHES}
-                value={draft.accent}
-                autoColor={draft.primary}
-                onChange={(hex) => update({ accent: hex })}
-                error={fieldErrors.accent_color}
-                notice={colorPreview.accentAdjusted ? NOTICES.accent : null}
-              />
-              <AutoColorSelect
-                idPrefix="diseno-fondo"
-                label="Color de fondo"
-                help={`Automático: el fondo de la plantilla${ground.tone === "dark" ? " (oscuro)" : ""}.`}
-                swatches={BACKGROUND_SWATCHES}
-                value={draft.background}
-                autoColor={ground.background}
-                onChange={(hex) => update({ background: hex })}
-                error={fieldErrors.background_color}
-                notice={
-                  colorPreview.backgroundToned
-                    ? NOTICES.backgroundToned
-                    : colorPreview.backgroundAdjusted
-                      ? NOTICES.background
-                      : null
-                }
-              />
-            </div>
-          </DesignCard>
+          {hasColorControls ? (
+            <DesignCard
+              id="diseno-color"
+              title="Color del local"
+              description="Se usa en títulos, botones y detalles. Lo ajustamos para que siempre se lea bien."
+            >
+              {editable.primary ? (
+                <BrandColorPicker
+                  idPrefix="diseno-color"
+                  labelledBy="diseno-color-titulo"
+                  describedBy="diseno-color-descripcion"
+                  swatches={COLOR_SWATCHES}
+                  value={draft.primary}
+                  onChange={(hex) => update({ primary: hex })}
+                  error={fieldErrors.primary_color}
+                  notice={colorPreview.primaryAdjusted ? NOTICES.primary : null}
+                />
+              ) : null}
+              {editable.accent || editable.background ? (
+                <div
+                  className={cn("grid gap-4 sm:gap-3", editable.accent && editable.background ? "sm:grid-cols-2" : "sm:grid-cols-1")}
+                >
+                  {editable.accent ? (
+                    <AutoColorSelect
+                      idPrefix="diseno-acento"
+                      label="Color de acento"
+                      help="Automático: sale del color del local."
+                      swatches={COLOR_SWATCHES}
+                      value={draft.accent}
+                      autoColor={draft.primary}
+                      onChange={(hex) => update({ accent: hex })}
+                      error={fieldErrors.accent_color}
+                      notice={colorPreview.accentAdjusted ? NOTICES.accent : null}
+                    />
+                  ) : null}
+                  {editable.background ? (
+                    <AutoColorSelect
+                      idPrefix="diseno-fondo"
+                      label="Color de fondo"
+                      help="Automático: el fondo de la plantilla."
+                      swatches={BACKGROUND_SWATCHES}
+                      value={draft.background}
+                      autoColor={ground.background}
+                      onChange={(hex) => update({ background: hex })}
+                      error={fieldErrors.background_color}
+                      notice={colorPreview.backgroundAdjusted ? NOTICES.background : null}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </DesignCard>
+          ) : null}
 
-          <DesignCard
-            id="diseno-letra"
-            title="Letra de los títulos"
-            description="Nombre del local, categorías y platos. El resto se queda en una letra muy legible."
-          >
-            <FontPicker
-              value={draft.font}
-              onChange={(font) => update({ font })}
-              template={template}
-              templateName={templateName}
-              labelledBy="diseno-letra-titulo"
-              error={fieldErrors.font_family}
-            />
-          </DesignCard>
+          {editable.fonts.length > 0 ? (
+            <DesignCard
+              id="diseno-letra"
+              title="Letra de los títulos"
+              description="Nombre del local, categorías y platos. El resto se queda en una letra muy legible."
+            >
+              <FontPicker
+                value={draft.font}
+                onChange={(font) => update({ font })}
+                template={template}
+                templateName={templateName}
+                allowed={editable.fonts}
+                labelledBy="diseno-letra-titulo"
+                error={fieldErrors.font_family}
+              />
+            </DesignCard>
+          ) : null}
+
+          {!hasColorControls && editable.fonts.length === 0 ? (
+            <DesignCard id="diseno-fija" title="Personalización" description="Esta plantilla no se personaliza.">
+              <StatusAlert tone="info">{templateName} tiene un diseño fijo: no hay color ni letra que cambiar.</StatusAlert>
+            </DesignCard>
+          ) : null}
 
           {generalError ? <StatusAlert tone="error">{generalError}</StatusAlert> : null}
         </fieldset>
