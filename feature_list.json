@@ -347,8 +347,17 @@
       "Configuración y errores: `.env.example` lleva `AI_BASE_URL`, `AI_API_KEY=` (vacía) y `AI_MODEL`. Los códigos nuevos están en shared (`errors.ts`) y en `lib/errors.ts` de la web. No hay migración, no se toca ninguna migración existente y no hay nada de tickets ni cobros.",
       "Cambios fuera de la feature: `tsconfig.json` (exclusión de plantillas aparcadas), `specs/plantillas-carta-v2/*` y un ajuste en `visits/data.test.ts` vienen del commit e2bf39b («gate en verde con las plantillas Escaparate y Deslizable aparcadas»), no del implementer. No bloquean. `@fastify/multipart` es la dependencia nueva que la spec pide.",
       "No he ejecutado la web en navegador (el modo no permitía Bash para más lecturas).",
-      "Gate del host en verde (sh harness/gate.sh)"
+      "Ronda 3 (revisión humana): el cuerpo de la revisión va en un contenedor min-h-0 flex-1 overflow-y-auto entre cabecera y barra de acciones fijas (diálogo con overflow-hidden); alérgenos como fila de 14 botones de icono de 44 px con Tooltip, aria-label y aria-pressed, y línea de texto con los marcados y los sugeridos por la IA («Sin alérgenos marcados» si no hay). import-ui.test.tsx actualizado; sh harness/gate.sh → «✓ gate en verde» (api 465, web 1807). No probado en navegador.",
+      "Gate del host en verde (sh harness/gate.sh)",
+      "Validator independiente: El gate está en verde. Los dos arreglos de la revisión (scroll y alérgenos) coinciden con la «Lista para el validator» del diseño, y el resto de criterios sigue cubierto por tests. El scroll solo lo he comprobado leyendo las clases, porque no se puede probar en vitest. Que los alérgenos sugeridos se identifiquen con texto y no con una insignia por chip lo decide el diseño actualizado, no la spec.",
+      "sh harness/gate.sh → «✓ gate en verde»: typecheck de shared, web y api sin errores; shared 332 tests, api 465 tests y web 1807 tests pasan.",
+      "git status: los cambios sin commitear son solo import-dialog, import-review-allergens, import-review-step, import-ui.test, design.md y feature_list.json, todos de esta feature.",
+      "Scroll (diseño punto 7): import-review-step.tsx línea 121 usa `min-h-0 flex-1 overflow-y-auto`. La cabecera (línea 114) y la barra de acciones (línea 206) son `shrink-0`. El DialogContent tiene `flex flex-col overflow-hidden max-h-[90dvh]` y `max-sm:h-dvh`. El fieldset (línea 122) queda dentro del contenedor de scroll y ya no hace de scroll. La barra respeta safe-area-inset-bottom.",
+      "Alérgenos (diseño punto 8): son botones `size-11` de solo icono con flex-wrap, aria-label con el nombre, aria-pressed y Tooltip. Debajo hay una línea de texto con los marcados y «(sugerido por la IA: …)», o «Sin alérgenos marcados». Son los 14 del catálogo, sin cambios en los datos. El test import-ui.test.tsx lo comprueba.",
+      "Sin hex sueltos ni `dark:`. Textos y aria-label en castellano.",
+      "apps/api/.env.example incluye AI_BASE_URL, AI_API_KEY (vacía) y AI_MODEL. Los tests de API y web usan el proveedor falso, sin llamadas reales.",
+      "Los criterios de API, transaccionalidad, permisos y confirm_replace siguen cubiertos por menu-import.test.ts, que pasa en el gate. Esta iteración no toca esa parte."
     ],
-    "notes": "Aceptada en la ronda 1; pendiente de revisión humana."
+    "notes": "Aceptada en la ronda 2; pendiente de revisión humana."
   }
 ]

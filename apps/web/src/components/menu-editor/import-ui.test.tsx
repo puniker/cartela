@@ -186,9 +186,10 @@ describe("paso 3 · revisión", () => {
   it("precio en euros con coma, alérgeno sugerido con distintivo y botón «Importar 2 platos»", () => {
     const html = review();
     expect(html).toContain('value="9,50"');
-    expect(html).toContain("Sugerido por la IA");
-    expect(html).toContain('aria-label="Gluten, sugerido por la IA"');
-    expect(html).toMatch(/<input[^>]*checked[^>]*value="gluten"|<input[^>]*value="gluten"[^>]*checked/);
+    expect(html).toContain("(sugerido por la IA: Gluten)");
+    expect(html).toContain("Sin alérgenos marcados");
+    expect(html).toMatch(/<button[^>]*aria-label="Gluten"[^>]*aria-pressed="true"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Huevos"[^>]*aria-pressed="false"/);
     expect(html).toContain("Sin precio: saldrá sin precio en la carta.");
     expect(html).toContain("Importar 2 platos");
     expect(html).toContain("Añadir plato");

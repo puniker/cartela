@@ -111,14 +111,15 @@ export function ImportReviewStep({
 
   return (
     <>
-      <DialogHeader className="px-6 pt-6 pr-14 text-left sm:px-7 sm:pt-7">
+      <DialogHeader className="shrink-0 px-6 pt-6 pr-14 text-left sm:px-7 sm:pt-7">
         <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
           Revisa lo que hemos leído
         </DialogTitle>
         <DialogDescription>{reviewDescription(counts)}</DialogDescription>
       </DialogHeader>
 
-      <fieldset disabled={saving} className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 sm:px-7">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-5 px-6 py-5 sm:px-7">
         <legend className="sr-only">Contenido de la carta que se va a importar</legend>
 
         <StatusAlert tone="warning" title={ALLERGEN_REVIEW_TITLE}>
@@ -200,8 +201,9 @@ export function ImportReviewStep({
           ) : null}
         </div>
       </fieldset>
+      </div>
 
-      <div className="flex flex-col gap-3 border-t px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">
+      <div className="flex shrink-0 flex-col gap-3 border-t px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">
         {errors && errors.count > 0 ? <StatusAlert tone="error">{rowErrorsSummary(errors.count)}</StatusAlert> : null}
         {importError ? <StatusAlert tone="error">{importError}</StatusAlert> : null}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

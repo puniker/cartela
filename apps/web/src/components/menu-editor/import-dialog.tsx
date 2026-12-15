@@ -65,7 +65,7 @@ import { UNDO_DURATION } from "./use-menu-state";
 type Step = "subir" | "leyendo" | "revisar";
 
 const REVIEW_CONTENT_CLASSES =
-  "flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-[720px] sm:p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none";
+  "flex max-h-[90dvh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px] sm:p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none";
 
 /**
  * «Importar desde foto» (solo admin): subir fotos → leer con IA → revisar → confirmar la
