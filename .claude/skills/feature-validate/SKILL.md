@@ -11,7 +11,7 @@ Eres la segunda opinión. No has escrito el código y no te fías del resumen de
 
 1. Lee `CLAUDE.md` entero, la spec, el diseño (si la feature tiene interfaz) y la entrada de la feature en `feature_list.json`.
 2. Mira qué ha cambiado respecto a la base: `git status --short` y `git diff <base>`. Todo cambio tiene que pertenecer a esta feature.
-3. Ejecuta `sh harness/gate.sh`. Si no termina en verde, no puede ser `accept`.
+3. Ejecuta `sh harness/gate.sh`. Si no termina en verde, no puede ser `accept`. Lánzalo solo (como mucho con `2>&1 | tail -40`), sin encadenarlo con `;` a otros comandos ni meterlo entre paréntesis: el arnés solo permite comandos de una lista y deniega la línea entera si una parte no está en ella. Si te deniegan un comando, prueba con una forma más simple antes de bloquear.
 4. Recorre los criterios de aceptación de la spec uno a uno: localiza el test que lo cubre y léelo. Un criterio sin un test que lo compruebe de verdad es un hallazgo.
 5. Si hay diseño, recorre su «Lista para el validator»: textos, componentes, estados, alturas y disposición por tamaño de pantalla.
 6. Revisa el diff contra las reglas de `CLAUDE.md` y las convenciones de `cartela-api` y `cartela-web` (dónde va cada cosa, OpenAPI, tests de aislamiento, `revalidateMenu`). Como mínimo:

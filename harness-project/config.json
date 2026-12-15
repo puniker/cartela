@@ -1,0 +1,65 @@
+{
+  "kitVersion": "0.1.0",
+  "project": "Cartela",
+  "command": "pnpm harness",
+  "packageManager": "pnpm",
+  "gate": "sh harness-project/gate.sh",
+  "docs": {
+    "mode": "flat",
+    "dir": "docs/features"
+  },
+  "constitution": null,
+  "allowedCommands": [
+    "Bash(pnpm lint *)",
+    "Bash(pnpm typecheck *)",
+    "Bash(pnpm test *)",
+    "Bash(pnpm --filter *)",
+    "Bash(pnpm -F *)",
+    "Bash(pnpm exec *)",
+    "Bash(pnpm install --frozen-lockfile *)"
+  ],
+  "deniedCommands": [
+    "Bash(docker *)",
+    "Bash(docker-compose *)",
+    "Bash(flyway *)",
+    "Bash(vercel *)",
+    "Bash(npm *)",
+    "Bash(yarn *)",
+    "Bash(pnpm db:migrate *)",
+    "Bash(pnpm run db:migrate *)",
+    "Bash(pnpm --filter @cartela/api db:migrate *)",
+    "Bash(pnpm --filter @cartela/api db:migrate:local *)",
+    "Bash(pnpm -F @cartela/api db:migrate *)",
+    "Bash(pnpm -F @cartela/api db:migrate:local *)"
+  ],
+  "protected": [],
+  "dependencyFiles": [
+    "package.json",
+    "pnpm-lock.yaml"
+  ],
+  "migrations": {
+    "dir": "apps/api/db/migrations",
+    "pattern": "^V(\\d+)__.+\\.sql$"
+  },
+  "roleSkills": {
+    "clarifier": [
+      "cartela-api"
+    ],
+    "designer": [
+      "cartela-web"
+    ],
+    "implementer": [
+      "cartela-api",
+      "cartela-web"
+    ],
+    "validator": [
+      "cartela-api",
+      "cartela-web"
+    ]
+  },
+  "implementerRules": [
+    "Sin Docker ni Flyway: los tests de la API crean su propia base de datos."
+  ],
+  "testHint": "pnpm --filter @cartela/api test, pnpm --filter @cartela/web exec vitest run <ruta>",
+  "designContext": "Sistema visual: design/sistema-visual.md y la sección «UI» de CLAUDE.md. Lee las pantallas y componentes existentes que vas a tocar."
+}

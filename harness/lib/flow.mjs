@@ -106,33 +106,95 @@ function writeDoc(cwd, path, markdown) {
   writeFileSync(join(cwd, path), `${markdown.trim()}\n`);
 }
 
+// --- modo conversación (--chat) ------------------------------------------------------------------------
+// Sin terminal (Claude Code ejecutando el harness), cada decisión humana se guarda en el estado, se imprime
+// tras PENDING_MARK como JSON y el comando termina. `pnpm harness reply` la responde y el flujo sigue.
+
+export const PENDING_MARK = '=== HARNESS_PENDING ===';
+export const IDEA_KEY = '_idea';
+
+const replyHints = (key, what) => [
+  `pnpm harness reply ${key} approve --chat${what ? `   (${what})` : ''}`,
+  `pnpm harness reply ${key} changes "qué cambiar" --chat`,
+  `pnpm harness reply ${key} stop --chat`,
+];
+
+/** Lo que espera una feature de la persona, o null si no espera nada. */
+export function pendingView(root, id, entry) {
+  if (!entry) return null;
+  const cwd = entry.worktree && existsSync(entry.worktree) ? entry.worktree : root;
+  const paths = docPaths(id);
+  const doc = (path) => (existsSync(join(cwd, path)) ? readFileSync(join(cwd, path), 'utf8') : '');
+  if (entry.clarify?.kind === 'questions') {
+    return {
+      kind: 'questions', round: entry.clarify.round, maxRounds: MAX_CLARIFY_ROUNDS,
+      questions: entry.clarify.questions.map(({ id: question, ...rest }) => ({ id: question, question: rest.question, why: rest.why, options: rest.options, recommended: rest.recommended })),
+      reply: `pnpm harness reply ${id} answers '{"<id de la pregunta>":"respuesta"}' --chat   (las que falten se responden con la recomendada)`,
+    };
+  }
+  if (entry.clarify?.kind === 'spec') return { kind: 'spec', file: join(cwd, paths.spec), document: doc(paths.spec), reply: replyHints(id, entry.worktree ? '' : 'aprueba la spec y hace commit de la idea y la spec') };
+  if (entry.awaiting === 'design') return { kind: 'design', file: join(cwd, paths.design), document: doc(paths.design), reply: replyHints(id) };
+  if (entry.blocked) return { kind: 'blocked', stage: entry.stage, message: entry.blocked, worktree: entry.worktree, branch: entry.branch, next: `pnpm harness run ${id} --chat [--from implement|validate]` };
+  if (entry.stage === 'review') {
+    return {
+      kind: 'review', branch: entry.branch, base: entry.base, worktree: entry.worktree, commits: entry.commits ?? [], round: entry.round,
+      diff: `git -C ${root} diff ${entry.base}...${entry.branch}`, validator: entry.validation?.summary ?? '', testing: entry.validation?.testing ?? '',
+      cost_usd: Number(totalCost(entry).toFixed(2)),
+      next: [`pnpm harness merge ${id} --yes`, `pnpm harness changes ${id} "qué cambiar" --chat [--from spec|design|implement]`],
+    };
+  }
+  return null;
+}
+
+function ideaView(pending) {
+  return { kind: 'idea', document: pending.out.idea_markdown, feature: pending.out.feature, reply: replyHints(IDEA_KEY, 'guarda la idea en feature_list.json y docs/features/') };
+}
+
+export function emitPending(key, view) {
+  if (!view) return;
+  say(`\n${PENDING_MARK}\n${JSON.stringify({ key, ...view }, null, 2)}`);
+}
+
+/** Respuesta de la persona en modo conversación: approve, stop, changes (con feedback) o answers (con respuestas). */
+export function parseReply(words, flags = {}) {
+  const [action, ...rest] = words;
+  if (action === 'approve' || action === 'stop') return { action };
+  if (action === 'changes') {
+    const feedback = rest.join(' ').trim();
+    if (!feedback) throw new Error('Di qué hay que cambiar: pnpm harness reply <id> changes "…"');
+    return { action, feedback };
+  }
+  if (action === 'answers') {
+    const raw = flags.answers ? readFileSync(flags.answers, 'utf8') : rest.join(' ');
+    let answers;
+    try { answers = raw.trim() ? JSON.parse(raw) : {}; } catch (error) { throw new Error(`Las respuestas tienen que ser un objeto JSON {"q1":"…"}: ${error.message}`); }
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new Error('Las respuestas tienen que ser un objeto JSON {"q1":"…"}');
+    return { action, answers };
+  }
+  throw new Error('Respuesta no válida. Usa: approve · stop · changes "…" · answers \'{"q1":"…"}\'');
+}
+
 // --- idea ----------------------------------------------------------------------------------------------
 
-export async function ideaCommand(ctx, { text, yes = false }) {
+async function proposeIdea(ctx, { text, features, feedback, previous, draft }) {
   const { root } = ctx;
-  if (!text?.trim()) throw new Error('Describe la idea: pnpm harness idea "texto" (o --file ruta)');
+  const before = snapshot(root);
+  const call = await callRole(ctx, 'idea', { cwd: root, id: '_ideas', prompt: ideaPrompt({ text, features, feedback, previous }) });
+  assertUntouched('idea', root, before);
+  record(draft, 'idea', call);
+  if (call.out.outcome === 'block') throw new HarnessStop(`idea no puede proponer una feature: ${call.out.summary}`);
+  return call.out;
+}
+
+function showIdea(out) {
+  printDocument('Propuesta de idea', out.idea_markdown);
+  const f = out.feature;
+  say(`\nEntrada propuesta: ${f.id} · ${f.title} · área ${f.area} · ${f.ui ? 'con' : 'sin'} interfaz${f.depends_on.length ? ` · depende de ${f.depends_on.join(', ')}` : ''}`);
+}
+
+function saveIdea(ctx, state, out, draft) {
+  const { root } = ctx;
   const features = readFeatures(root);
-  const state = loadState(root);
-  const draft = { history: [], costs: {}, round: 0 };
-  let feedback;
-  let previous;
-  let out;
-  for (;;) {
-    const before = snapshot(root);
-    const call = await callRole(ctx, 'idea', { cwd: root, id: '_ideas', prompt: ideaPrompt({ text, features, feedback, previous }) });
-    assertUntouched('idea', root, before);
-    record(draft, 'idea', call);
-    out = call.out;
-    if (out.outcome === 'block') throw new HarnessStop(`idea no puede proponer una feature: ${out.summary}`);
-    printDocument('Propuesta de idea', out.idea_markdown);
-    const f = out.feature;
-    say(`\nEntrada propuesta: ${f.id} · ${f.title} · área ${f.area} · ${f.ui ? 'con' : 'sin'} interfaz${f.depends_on.length ? ` · depende de ${f.depends_on.join(', ')}` : ''}`);
-    const decision = await review('¿Apruebas la idea?', { yes });
-    if (decision.action === 'approve') break;
-    if (decision.action === 'stop') { say('Idea descartada. No se ha guardado nada.'); return null; }
-    feedback = decision.feedback;
-    previous = out.idea_markdown;
-  }
   const f = out.feature;
   const id = uniqueId(features, f.id);
   if (id !== f.id) warn(`El id «${f.id}» no era válido o ya existía: se usa «${id}»`);
@@ -150,6 +212,46 @@ export async function ideaCommand(ctx, { text, yes = false }) {
   saveState(root, state);
   say(`\n✔ Idea guardada: ${paths.idea} y entrada «${id}» en ${FEATURE_FILE}.\nSiguiente paso: pnpm harness clarify ${id}`);
   return id;
+}
+
+export async function ideaCommand(ctx, { text, yes = false, chat = false }) {
+  const { root } = ctx;
+  if (!text?.trim()) throw new Error('Describe la idea: pnpm harness idea "texto" (o --file ruta)');
+  const features = readFeatures(root);
+  const state = loadState(root);
+  const draft = { history: [], costs: {}, round: 0 };
+  let feedback;
+  let previous;
+  for (;;) {
+    const out = await proposeIdea(ctx, { text, features, feedback, previous, draft });
+    if (chat && !yes) {
+      state.idea = { text, out, draft };
+      saveState(root, state);
+      emitPending(IDEA_KEY, ideaView(state.idea));
+      return null;
+    }
+    showIdea(out);
+    const decision = await review('¿Apruebas la idea?', { yes });
+    if (decision.action === 'approve') return saveIdea(ctx, state, out, draft);
+    if (decision.action === 'stop') { say('Idea descartada. No se ha guardado nada.'); return null; }
+    feedback = decision.feedback;
+    previous = out.idea_markdown;
+  }
+}
+
+async function ideaReply(ctx, reply) {
+  const { root } = ctx;
+  const state = loadState(root);
+  const pending = state.idea;
+  if (!pending) throw new Error('No hay ninguna idea pendiente. Empieza con: pnpm harness idea "…" --chat');
+  if (reply.action === 'stop') { delete state.idea; saveState(root, state); say('Idea descartada. No se ha guardado nada.'); return null; }
+  if (reply.action === 'approve') { delete state.idea; return saveIdea(ctx, state, pending.out, pending.draft); }
+  if (reply.action !== 'changes') throw new Error('La idea se responde con approve, changes "…" o stop');
+  const out = await proposeIdea(ctx, { text: pending.text, features: readFeatures(root), feedback: reply.feedback, previous: pending.out.idea_markdown, draft: pending.draft });
+  state.idea = { ...pending, out };
+  saveState(root, state);
+  emitPending(IDEA_KEY, ideaView(state.idea));
+  return null;
 }
 
 // --- clarify -------------------------------------------------------------------------------------------
@@ -170,15 +272,38 @@ function appendClarifications(cwd, path, round, answered) {
 
 /**
  * Preguntas y spec. En la base (después de idea) o dentro del worktree (cuando la revisión cambia la spec).
- * Devuelve true si la persona aprueba la spec.
+ * Devuelve 'approved', 'stopped' o, en modo conversación, 'pending' (la decisión queda en entry.clarify).
+ * Con `reply` continúa una decisión pendiente sin volver a llamar al clarifier.
  */
-async function clarifyFlow(ctx, entry, { cwd, id, feedback, yes = false, answers = {} }) {
+async function clarifyFlow(ctx, entry, { cwd, id, feedback, yes = false, answers = {}, chat = false, reply = null }) {
   const feature = findFeature(readFeatures(cwd), id);
   const paths = docPaths(id);
   if (!existsSync(join(cwd, paths.idea))) throw new Error(`Falta ${paths.idea}. Empieza por: pnpm harness idea "…"`);
-  let prompt = clarifyPrompt({ feature, paths, specExists: existsSync(join(cwd, paths.spec)), feedback, maxQuestions: MAX_QUESTIONS });
+  const initial = () => clarifyPrompt({ feature, paths, specExists: existsSync(join(cwd, paths.spec)), feedback, maxQuestions: MAX_QUESTIONS });
+  let prompt = initial();
   let sessionId = null;
   let round = 0;
+  if (reply) {
+    const saved = entry.clarify;
+    if (!saved) throw new Error(`${id} no tiene nada pendiente con el clarifier`);
+    ({ sessionId, round } = saved);
+    feedback = saved.feedback ?? feedback;
+    if (saved.kind === 'questions') {
+      if (reply.action !== 'answers') throw new Error(`${id} espera tus respuestas a las preguntas: pnpm harness reply ${id} answers '{"q1":"…"}' --chat`);
+      const answered = await answerQuestions(saved.questions, { answers: reply.answers, yes: true });
+      appendClarifications(cwd, paths.clarifications, round, answered);
+      prompt = answersPrompt({ round, answers: answered, last: round >= MAX_CLARIFY_ROUNDS });
+    } else {
+      if (reply.action === 'answers') throw new Error(`${id} espera que apruebes la spec: approve, changes "…" o stop`);
+      entry.clarify = null;
+      if (reply.action === 'approve') return 'approved';
+      if (reply.action === 'stop') return 'stopped';
+      record(entry, 'human', null, { outcome: 'changes', summary: `Cambios en la spec: ${reply.feedback}` });
+      feedback = reply.feedback;
+      prompt = specFeedbackPrompt({ feedback });
+    }
+    entry.clarify = null;
+  }
   for (;;) {
     const before = snapshot(cwd);
     let call;
@@ -188,7 +313,7 @@ async function clarifyFlow(ctx, entry, { cwd, id, feedback, yes = false, answers
       if (!sessionId || error instanceof HarnessStop) throw error;
       warn(`No se pudo reanudar la sesión del clarifier (${error.message}); se empieza una nueva con las respuestas guardadas`);
       sessionId = null;
-      prompt = `${clarifyPrompt({ feature, paths, specExists: existsSync(join(cwd, paths.spec)), feedback, maxQuestions: MAX_QUESTIONS })}\n\n${prompt}`;
+      prompt = `${initial()}\n\n${prompt}`;
       call = await callRole(ctx, 'clarifier', { cwd, id, prompt });
     }
     assertUntouched('clarifier', cwd, before);
@@ -198,40 +323,46 @@ async function clarifyFlow(ctx, entry, { cwd, id, feedback, yes = false, answers
     if (out.outcome === 'block') throw new HarnessStop(`clarifier bloquea: ${out.summary}`);
     if (out.outcome === 'questions') {
       round++;
-      say(`\nEl clarifier tiene ${out.questions.length} pregunta(s) (ronda ${round} de ${MAX_CLARIFY_ROUNDS}):`);
-      const answered = await answerQuestions(out.questions.slice(0, MAX_QUESTIONS), { answers, yes });
+      const questions = out.questions.slice(0, MAX_QUESTIONS);
+      if (chat && !yes) { entry.clarify = { kind: 'questions', sessionId, round, questions, feedback }; return 'pending'; }
+      say(`\nEl clarifier tiene ${questions.length} pregunta(s) (ronda ${round} de ${MAX_CLARIFY_ROUNDS}):`);
+      const answered = await answerQuestions(questions, { answers, yes });
       appendClarifications(cwd, paths.clarifications, round, answered);
       prompt = answersPrompt({ round, answers: answered, last: round >= MAX_CLARIFY_ROUNDS });
       continue;
     }
     writeDoc(cwd, paths.spec, out.spec_markdown);
     if (out.verification?.length) updateFeature(cwd, id, { verification: out.verification });
+    if (chat && !yes) { entry.clarify = { kind: 'spec', sessionId, round, feedback }; return 'pending'; }
     printDocument(`Spec de ${id}`, out.spec_markdown);
     const decision = await review(`¿Apruebas la spec? (está en ${paths.spec})`, { yes });
-    if (decision.action === 'approve') return true;
-    if (decision.action === 'stop') return false;
+    if (decision.action === 'approve') return 'approved';
+    if (decision.action === 'stop') return 'stopped';
     prompt = specFeedbackPrompt({ feedback: decision.feedback });
     feedback = decision.feedback;
   }
 }
 
-export async function clarifyCommand(ctx, id, { yes = false, answers = {} } = {}) {
+export async function clarifyCommand(ctx, id, { yes = false, answers = {}, chat = false, reply = null } = {}) {
   const { root } = ctx;
   const feature = findFeature(readFeatures(root), id);
   if (!['idea', 'specified'].includes(feature.status)) throw new Error(`${id} está en «${feature.status}». Para cambiar la spec de una feature en curso: pnpm harness changes ${id} "…" --from spec`);
   const state = loadState(root);
   const entry = (state.features[id] ??= { history: [], costs: {}, round: 0 });
   if (entry.worktree) throw new Error(`${id} ya tiene una ejecución en curso. Usa: pnpm harness changes ${id} "…" --from spec`);
-  const approved = await clarifyFlow(ctx, entry, { cwd: root, id, yes, answers });
+  if (!reply) entry.clarify = null;
+  const result = await clarifyFlow(ctx, entry, { cwd: root, id, yes, answers, chat, reply });
   saveState(root, state);
-  if (!approved) { say(`Spec guardada sin aprobar. Cuando quieras: pnpm harness clarify ${id}`); return false; }
+  if (result === 'pending') { emitPending(id, pendingView(root, id, entry)); return false; }
+  if (result !== 'approved') { say(`Spec guardada sin aprobar. Cuando quieras: pnpm harness clarify ${id}`); return false; }
   updateFeature(root, id, { status: 'specified', notes: 'Spec aprobada; lista para run.' });
   entry.stage = 'specified';
   saveState(root, state);
   const paths = docPaths(id);
   const branch = currentBranch(root);
   const files = [FEATURE_FILE, paths.dir];
-  if (await confirm(`\nHaré un commit en «${branch}» solo con ${FEATURE_FILE} y ${paths.dir}/. ¿Continuar?`, { yes })) {
+  // En modo conversación, aprobar la spec (reply approve) es la confirmación del commit.
+  if (await confirm(`\nHaré un commit en «${branch}» solo con ${FEATURE_FILE} y ${paths.dir}/. ¿Continuar?`, { yes: yes || chat })) {
     const commit = commitPaths(root, files, `docs: idea y spec de ${id}`);
     say(`✔ Spec aprobada y commiteada (${commit}). Siguiente paso: pnpm harness run ${id}`);
   } else {
@@ -245,6 +376,7 @@ export async function clarifyCommand(ctx, id, { yes = false, answers = {} } = {}
 function block(ctx, state, entry, message) {
   entry.blocked = message;
   saveState(ctx.root, state);
+  if (ctx.chat) emitPending(ctx.id, pendingView(ctx.root, ctx.id, entry));
   throw new HarnessStop(`${message}\nEl trabajo está en ${entry.worktree} (rama ${entry.branch}). Revísalo y continúa con: pnpm harness run ${ctx.id} [--from implement|validate]`);
 }
 
@@ -261,7 +393,7 @@ function appendRunReport(cwd, path, entry, commitMessage) {
   appendFileSync(full, `${header}\n## Ronda ${entry.round} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC · ${commitMessage}\n\n${lines}\n`);
 }
 
-async function pipeline(ctx, state, entry, { yes, allowDeps }) {
+async function pipeline(ctx, state, entry, { yes, allowDeps, chat = false, reply = null }) {
   const { root, env, id } = ctx;
   const wt = entry.worktree;
   const paths = docPaths(id);
@@ -271,9 +403,11 @@ async function pipeline(ctx, state, entry, { yes, allowDeps }) {
     const feature = findFeature(readFeatures(wt), id);
     if (entry.stage === 'spec') {
       const before = snapshot(wt);
-      const approved = await clarifyFlow(ctx, entry, { cwd: wt, id, feedback: entry.humanFeedback, yes });
+      const result = await clarifyFlow(ctx, entry, { cwd: wt, id, feedback: entry.humanFeedback, yes, chat, reply });
+      reply = null;
       own(touchedSince(wt, before));
-      if (!approved) { save(); say(`Spec sin aprobar. Continúa con: pnpm harness run ${id} --from spec`); return; }
+      if (result === 'pending') { save(); emitPending(id, pendingView(root, id, entry)); return; }
+      if (result !== 'approved') { save(); say(`Spec sin aprobar. Continúa con: pnpm harness run ${id} --from spec`); return; }
       entry.stage = feature.ui ? 'design' : 'implement';
       save();
       continue;
@@ -281,6 +415,20 @@ async function pipeline(ctx, state, entry, { yes, allowDeps }) {
     if (entry.stage === 'design') {
       if (!feature.ui) { entry.stage = 'implement'; continue; }
       let feedback = entry.designFeedback ?? (entry.round > 1 ? entry.humanFeedback : undefined);
+      if (reply) {
+        if (entry.awaiting !== 'design') throw new Error(`${id} no está esperando la revisión del diseño`);
+        if (reply.action === 'answers') throw new Error(`${id} espera que apruebes el diseño: approve, changes "…" o stop`);
+        entry.awaiting = null;
+        const action = reply.action;
+        if (action === 'changes') {
+          feedback = reply.feedback;
+          entry.designFeedback = feedback;
+          record(entry, 'human', null, { outcome: 'changes', summary: `Cambios en el diseño: ${feedback}` });
+        }
+        reply = null;
+        if (action === 'stop') { save(); say(`Diseño sin aprobar. Continúa con: pnpm harness run ${id} --from design`); return; }
+        if (action === 'approve') { entry.designFeedback = null; entry.stage = 'implement'; save(); continue; }
+      }
       for (;;) {
         const before = snapshot(wt);
         const call = await callRole(ctx, 'designer', { cwd: wt, id, prompt: designPrompt({ feature, paths, previousExists: existsSync(join(wt, paths.design)), feedback }) });
@@ -290,6 +438,7 @@ async function pipeline(ctx, state, entry, { yes, allowDeps }) {
         writeDoc(wt, paths.design, call.out.design_markdown);
         own([paths.design]);
         save();
+        if (chat && !yes) { entry.awaiting = 'design'; save(); emitPending(id, pendingView(root, id, entry)); return; }
         printDocument(`Diseño de ${id}`, call.out.design_markdown);
         const decision = await review(`¿Apruebas el diseño? (está en ${wt}/${paths.design})`, { yes });
         if (decision.action === 'approve') break;
@@ -381,6 +530,7 @@ async function pipeline(ctx, state, entry, { yes, allowDeps }) {
         `  pnpm harness merge ${id}                      integrar en ${entry.base}`,
         `  pnpm harness changes ${id} "qué cambiar"      otra vuelta con tu feedback (--from spec|design|implement)`,
       ].join('\n'));
+      if (chat) emitPending(id, pendingView(root, id, entry));
       return;
     }
     throw new Error(`Etapa desconocida: ${entry.stage}`);
@@ -389,7 +539,7 @@ async function pipeline(ctx, state, entry, { yes, allowDeps }) {
 
 const STAGES = ['spec', 'design', 'implement', 'validate'];
 
-export async function runCommand(ctx, { yes = false, allowDeps = false, from } = {}) {
+export async function runCommand(ctx, { yes = false, allowDeps = false, from, chat = false, reply = null } = {}) {
   const { root, env, id } = ctx;
   if (from && !STAGES.includes(from)) throw new Error(`--from debe ser uno de: ${STAGES.join(', ')}`);
   const state = loadState(root);
@@ -398,6 +548,14 @@ export async function runCommand(ctx, { yes = false, allowDeps = false, from } =
   if (entry.stage === 'review') throw new Error(`${id} está esperando tu revisión: pnpm harness merge ${id} o pnpm harness changes ${id} "…"`);
   if (entry.stage === 'done') throw new Error(`${id} ya está integrada`);
   if (entry.worktree && !existsSync(entry.worktree)) throw new Error(`Falta el worktree ${entry.worktree}. Descarta la ejecución con: pnpm harness discard ${id}`);
+  const waiting = Boolean(entry.clarify || entry.awaiting);
+  if (reply && (!entry.worktree || !waiting)) throw new Error(`${id} no está esperando ninguna respuesta en su ejecución`);
+  if (waiting && !reply && !from) {
+    if (chat) { emitPending(id, pendingView(root, id, entry)); return; }
+    entry.clarify = null;
+    entry.awaiting = null;
+  }
+  if (from) { entry.clarify = null; entry.awaiting = null; }
   if (!entry.worktree) {
     if (from) throw new Error('--from solo sirve para continuar una ejecución que ya existe');
     if (feature.status !== 'specified') throw new Error(`${id} está en «${feature.status}». Antes: pnpm harness clarify ${id}`);
@@ -429,10 +587,10 @@ export async function runCommand(ctx, { yes = false, allowDeps = false, from } =
   } else if (entry.blocked) say(`Continúa desde «${entry.stage}». Bloqueo anterior: ${entry.blocked}`);
   entry.blocked = null;
   saveState(root, state);
-  await pipeline(ctx, state, entry, { yes, allowDeps });
+  await pipeline({ ...ctx, chat }, state, entry, { yes, allowDeps, chat, reply });
 }
 
-export async function changesCommand(ctx, feedback, { from = 'implement', yes = false, allowDeps = false } = {}) {
+export async function changesCommand(ctx, feedback, { from = 'implement', yes = false, allowDeps = false, chat = false } = {}) {
   const { root, id } = ctx;
   if (!feedback?.trim()) throw new Error(`Describe qué hay que cambiar: pnpm harness changes ${id} "…"`);
   if (!['spec', 'design', 'implement'].includes(from)) throw new Error('--from debe ser spec, design o implement');
@@ -450,7 +608,33 @@ export async function changesCommand(ctx, feedback, { from = 'implement', yes = 
   updateFeature(entry.worktree, id, { status: 'in_progress', notes: `Ronda ${entry.round}: cambios pedidos en la revisión.` });
   entry.owned = [FEATURE_FILE];
   saveState(root, state);
-  await pipeline(ctx, state, entry, { yes, allowDeps });
+  await pipeline({ ...ctx, chat }, state, entry, { yes, allowDeps, chat });
+}
+
+// --- reply, pending ------------------------------------------------------------------------------------
+
+/** Responde a una decisión pendiente del modo conversación y deja que el flujo siga hasta la siguiente. */
+export async function replyCommand(ctx, key, reply, { allowDeps = false } = {}) {
+  if (key === IDEA_KEY) return ideaReply(ctx, reply);
+  const { root } = ctx;
+  const entry = loadState(root).features[key];
+  if (!entry || !(entry.clarify || entry.awaiting)) throw new Error(`${key} no está esperando ninguna respuesta. Mira qué hay pendiente con: pnpm harness pending`);
+  if (entry.worktree) return runCommand({ ...ctx, id: key }, { chat: true, reply, allowDeps });
+  return clarifyCommand(ctx, key, { chat: true, reply });
+}
+
+/** Imprime todo lo que espera a la persona (ideas, preguntas, specs, diseños, bloqueos y revisiones). */
+export function pendingCommand(ctx, id) {
+  const { root } = ctx;
+  const state = loadState(root);
+  let count = 0;
+  if (state.idea && (!id || id === IDEA_KEY)) { emitPending(IDEA_KEY, ideaView(state.idea)); count++; }
+  for (const [key, entry] of Object.entries(state.features)) {
+    if (id && key !== id) continue;
+    const view = pendingView(root, key, entry);
+    if (view) { emitPending(key, view); count++; }
+  }
+  if (!count) say(id ? `${id} no espera nada de ti.` : 'No hay nada pendiente.');
 }
 
 // --- merge, discard, status, gate ----------------------------------------------------------------------

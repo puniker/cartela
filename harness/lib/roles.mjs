@@ -39,13 +39,14 @@ const DANGEROUS = ['Bash(docker *)', 'Bash(docker-compose *)', 'Bash(flyway *)',
   'Bash(pnpm db:migrate *)', 'Bash(pnpm run db:migrate *)', 'Bash(pnpm --filter @cartela/api db:migrate *)',
   'Bash(pnpm --filter @cartela/api db:migrate:local *)', 'Bash(pnpm -F @cartela/api db:migrate *)', 'Bash(pnpm -F @cartela/api db:migrate:local *)'];
 const SECRETS = ['Read(./**/.env)', 'Read(./**/.env.local)', 'Read(./**/.env.*.local)', 'Read(./**/.env.development)', 'Read(./**/.env.production)',
-  'Edit(./**/.env)', 'Edit(./**/.env.*)'];
+  // .env.example sí se puede editar (documenta las variables, sin valores); el resto de .env*, no.
+  'Edit(./**/.env)', 'Edit(./**/.env.local)', 'Edit(./**/.env.*.local)', 'Edit(./**/.env.development)', 'Edit(./**/.env.production)', 'Edit(./**/.env.test)'];
 const NO_DELEGATION = ['Agent', 'Task', 'WebFetch', 'WebSearch'];
 const DOC_ONLY = ['Bash', 'Edit', 'Write', 'NotebookEdit', ...NO_DELEGATION];
 const CHECKS = ['Bash(sh harness/gate.sh)', 'Bash(pnpm lint *)', 'Bash(pnpm typecheck *)', 'Bash(pnpm test *)',
   'Bash(pnpm --filter *)', 'Bash(pnpm -F *)', 'Bash(pnpm exec *)', 'Bash(pnpm install --frozen-lockfile *)',
   'Bash(git status *)', 'Bash(git diff *)', 'Bash(git log *)', 'Bash(git show *)', 'Bash(cd *)', 'Bash(ls *)', 'Bash(cat *)',
-  'Bash(grep *)', 'Bash(find *)', 'Bash(head *)', 'Bash(tail *)', 'Bash(wc *)'];
+  'Bash(grep *)', 'Bash(find *)', 'Bash(head *)', 'Bash(tail *)', 'Bash(wc *)', 'Bash(node -v)', 'Bash(node --version)'];
 
 export const roles = {
   // Los tres roles de documentos solo leen: devuelven el documento y lo guarda el host.

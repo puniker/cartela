@@ -48,6 +48,25 @@ pnpm harness status
 
 En cada aprobación puedes **aprobar**, **pedir cambios** (escribes qué cambiar y el rol lo rehace) o **parar**. En las preguntas del clarifier, Intro acepta la recomendación, un número elige una opción y cualquier otro texto es tu respuesta. `--answers respuestas.json` responde por id (`{"q1": "Solo admin"}`) y `--yes` aprueba todo sin preguntar (útil para ensayos, no para trabajo real).
 
+
+## Desde Claude Code: `/feature`
+
+La forma cómoda de usarlo. En Claude Code, desde la raíz del repo:
+
+```
+/feature que el administrador pueda invitar camareros por email
+```
+
+La skill `feature` lanza el harness en modo conversación (`--chat`) y te trae cada decisión al chat: aprobar la idea, responder las preguntas del clarifier, aprobar la spec (con su commit) y el diseño, y revisar el resultado. Tú respondes con naturalidad («vale», «las recomendadas», «cámbiale X») y ella se lo pasa al harness. La implementación y la validación van en segundo plano. Para seguir una feature a medias: `/feature <id>`.
+
+Por debajo:
+
+- Con `--chat`, en cada decisión el harness guarda el estado, imprime `=== HARNESS_PENDING ===` con un JSON (qué hay que decidir y cómo responder) y termina.
+- `pnpm harness reply <id> approve | stop | changes "…" | answers --answers f.json` responde y el flujo sigue hasta la siguiente decisión. Una idea aún sin guardar se responde con el id `_idea`.
+- `pnpm harness pending [id]` vuelve a enseñar lo que está pendiente.
+
+Las garantías son las mismas que en la terminal: lo que cambia es quién te pregunta, no quién comprueba. Para que Claude Code no te pida permiso en cada comando, añade `Bash(pnpm harness *)` a `permissions.allow` en `.claude/settings.json`.
+
 ## Qué hay en el repositorio
 
 | Ruta | Qué es |

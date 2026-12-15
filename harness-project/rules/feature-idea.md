@@ -1,0 +1,7 @@
+- Mira también `specs/` (specs históricas) y el código del área (`apps/web/src/app/panel/…`, `apps/api/src/…`).
+- Roles de usuario: `admin`, `staff` (previsto, aún no se puede crear) o el cliente que abre la carta pública.
+- Reglas no negociables que suelen chocar: pagos, tickets o facturas, traducción automática de alérgenos, cookies en la carta pública.
+- `ui: true` si cambia algo visible en el panel o en la carta.
+- `area`: `carta`, `diseno`, `qr`, `ajustes`, `visitas`, `equipo`, `auth`, `carta-publica`…
+- En «Encaje con las reglas del proyecto», repasa multi-tenant, idiomas, alérgenos, carta pública rápida, visitas y accesibilidad.
+- Escribe en castellano.

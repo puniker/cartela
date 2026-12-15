@@ -236,6 +236,80 @@ test('no se lanza una feature con dependencias sin integrar ni una spec sin comm
   assert.match(harness(repo, ['run', id, '--yes']).out, /depende de features sin integrar: base-carta/);
 });
 
+/** El JSON que imprime el modo conversación tras «=== HARNESS_PENDING ===» (el último, si hay varios). */
+function pending(out) {
+  const parts = out.split('=== HARNESS_PENDING ===');
+  assert.ok(parts.length > 1, `no hay decisión pendiente en:\n${out}`);
+  const text = parts.at(-1);
+  return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+}
+
+test('modo conversación: cada decisión se para, se imprime y se retoma con reply', () => {
+  const repo = makeRepo();
+  const env = { FAKE_CLAUDE_ID: 'chat1' };
+  const run = (args) => { const result = harness(repo, args, env); assert.equal(result.code, 0, result.out); return result.out; };
+
+  let view = pending(run(['idea', 'Que el admin pueda marcar platos agotados', '--chat']));
+  assert.equal(view.key, '_idea');
+  assert.equal(view.kind, 'idea');
+  assert.equal(features(repo.root).length, 0, 'sin aprobar no se guarda nada');
+
+  view = pending(run(['reply', '_idea', 'changes', 'que', 'el', 'staff', 'también', 'pueda', '--chat']));
+  assert.equal(view.kind, 'idea');
+  run(['reply', '_idea', 'approve', '--chat']);
+  const id = features(repo.root).at(-1).id;
+  assert.equal(state(repo).idea, undefined);
+
+  view = pending(run(['clarify', id, '--chat']));
+  assert.equal(view.kind, 'questions');
+  assert.ok(view.questions.length > 0 && view.questions[0].recommended);
+  assert.deepEqual(pending(run(['pending', id])), view, 'pending vuelve a enseñar lo mismo');
+
+  const first = view.questions[0].id;
+  view = pending(run(['reply', id, 'answers', JSON.stringify({ [first]: 'Mi respuesta propia' }), '--chat']));
+  assert.equal(view.kind, 'spec');
+  assert.match(view.document, /\S/);
+  assert.match(readFileSync(join(repo.root, 'docs/features', id, 'clarifications.md'), 'utf8'), /Mi respuesta propia/);
+  assert.equal(features(repo.root).at(-1).status, 'idea');
+
+  run(['reply', id, 'approve', '--chat']);
+  assert.equal(features(repo.root).at(-1).status, 'specified');
+  assert.match(repo.git('log', '-1', '--format=%s'), new RegExp(`docs: idea y spec de ${id}`), 'aprobar la spec en el chat hace su commit');
+
+  view = pending(run(['run', id, '--chat']));
+  assert.equal(view.kind, 'design');
+  assert.match(view.document, /\S/);
+  assert.equal(state(repo).features[id].awaiting, 'design');
+
+  view = pending(run(['reply', id, 'changes', 'botón', 'más', 'grande', '--chat']));
+  assert.equal(view.kind, 'design', 'los cambios en el diseño vuelven a pasar por el designer');
+
+  view = pending(run(['reply', id, 'approve', '--chat']));
+  assert.equal(view.kind, 'review');
+  assert.equal(view.branch, `feat/${id}`);
+  assert.equal(features(state(repo).features[id].worktree).at(-1).status, 'accepted');
+
+  run(['merge', id, '--yes']);
+  assert.equal(features(repo.root).at(-1).status, 'accepted');
+  assert.match(run(['pending']), /No hay nada pendiente/);
+});
+
+test('modo conversación: respuestas que no tocan y features sin nada pendiente', () => {
+  const repo = makeRepo();
+  const env = { FAKE_CLAUDE_ID: 'chat2' };
+  pending(harness(repo, ['idea', 'Algo', '--chat'], env).out);
+  harness(repo, ['reply', '_idea', 'approve', '--chat'], env);
+  const id = features(repo.root).at(-1).id;
+  assert.equal(pending(harness(repo, ['clarify', id, '--chat'], env).out).kind, 'questions');
+  assert.match(harness(repo, ['reply', id, 'approve', '--chat'], env).out, /espera tus respuestas/);
+  assert.match(harness(repo, ['reply', id, 'answers', 'no-es-json', '--chat'], env).out, /objeto JSON/);
+  assert.match(harness(repo, ['reply', 'no-existe', 'approve', '--chat'], env).out, /no está esperando/);
+  assert.match(harness(repo, ['reply', id, 'quizás', '--chat'], env).out, /Respuesta no válida/);
+  assert.match(harness(repo, ['clarify', id], { ...env }).out, /Hace falta una persona/, 'sin --chat ni terminal, el harness no decide solo');
+  writeFileSync(join(repo.root, 'respuestas.json'), '{}');
+  assert.equal(pending(harness(repo, ['reply', id, 'answers', '--answers', 'respuestas.json', '--chat'], env).out).kind, 'spec', 'respuestas desde un fichero; las que faltan, las recomendadas');
+});
+
 test('doctor comprueba agentes, skills y gate', () => {
   const repo = makeRepo();
   const doctor = harness(repo, ['doctor']);

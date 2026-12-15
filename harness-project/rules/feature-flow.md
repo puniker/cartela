@@ -1,0 +1,4 @@
+- `specs/` guarda las specs anteriores al harness (iteración 1, rediseño v4, visitas…): sirven de referencia, el harness no escribe ahí.
+- Una feature pequeña es, como mucho, una migración, una ruta de API y una pantalla o diálogo.
+- El implementer también escribe migraciones nuevas (nunca modifica las existentes) y actualiza `specs/backend-propio/plan.md` si cambia el contrato o el modelo de datos.
+- Skills de dominio: `cartela-api` (backend y contrato) y `cartela-web` (frontend). Las precargan el implementer y el validator; el clarifier, la de API; el designer, la de web.

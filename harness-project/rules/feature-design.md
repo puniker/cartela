@@ -1,0 +1,10 @@
+- Si la feature toca la carta pública, lee también `design/plantillas-carta.md` y el README de la plantilla afectada. Componentes existentes en `apps/web/src/app/panel/…` y `apps/web/src/components/…`.
+- Solo tema claro; el único ámbito oscuro es la carta de Noche.
+- `components/ui/` es solo shadcn. Un componente propio va en `common/`, `forms/` o la carpeta de su dominio.
+- Tokens de `src/app/globals.css`; nada de colores sueltos ni tamaños inventados.
+- Alturas: botones y campos de 48 px por defecto; nunca menos de 44 px de objetivo táctil en móvil.
+- Móvil primero. Tres disposiciones del panel: tab bar inferior (< 768 px), raíl de 96 px (768–1279 px) y barra lateral de 272 px (≥ 1280 px). Describe cada pantalla en las tres.
+- Textos en castellano, también `aria-label` y `sr-only`. Contraste WCAG AA y foco visible.
+- Lo que aún no existe se marca con `ComingSoonBadge` («Próximamente»); nunca se enlaza a algo a medias.
+- Avisos con `sonner`; lo reversible, con «Deshacer».
+- La carta pública es un server component sin Radix y tiene que cargar en menos de 2 s en 4G.

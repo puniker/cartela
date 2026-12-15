@@ -2,6 +2,7 @@
 const json = (value) => JSON.stringify(value, null, 2);
 const block = (title, body) => (body ? `${title}\n${body}\n` : '');
 const NO_FILES = 'No escribas archivos: devuelves el documento en la salida estructurada y el host lo guarda.';
+const BASH_RULES = 'Bash: el arnés solo permite comandos de una lista y deniega la línea entera si una parte no está en ella. Lanza el gate solo, tal cual: `sh harness/gate.sh 2>&1 | tail -40`, sin encadenarlo con ; ni meterlo entre paréntesis. Si te deniegan un comando, prueba con una forma más simple antes de bloquear.';
 const OUTPUT = 'Termina devolviendo el resultado con la salida estructurada que se te pide (JSON con el esquema indicado).';
 
 export function ideaPrompt({ text, features, feedback, previous }) {
@@ -79,6 +80,7 @@ export function implementPrompt({ feature, paths, ui, branch, baseHead, repairBr
       '- Sin commit, push, merge, Docker ni Flyway: el commit es del host.',
     ].join('\n'),
     'Mientras trabajas, pasa solo los tests del paquete que tocas; antes de terminar, ejecuta sh harness/gate.sh completo y déjalo en verde.',
+    BASH_RULES,
     OUTPUT,
   ].filter(Boolean).join('\n\n');
 }
@@ -92,6 +94,7 @@ export function validatePrompt({ feature, paths, ui, baseHead, changed, implemen
     `Archivos que difieren de la base (${baseHead.slice(0, 10)}):\n${changed.map((path) => `- ${path}`).join('\n') || '(ninguno)'}`,
     block('Resumen del implementer (no te fíes: compruébalo):', implementerSummary),
     'No modifiques ningún archivo. Ejecuta sh harness/gate.sh, recorre los criterios de aceptación uno a uno y revisa el diff (git diff ' + baseHead.slice(0, 10) + ') contra las reglas de CLAUDE.md' + (ui ? ' y contra el diseño' : '') + '.',
+    BASH_RULES,
     'Devuelve verdict, evidence (comprobación → resultado real), files (lo que has revisado), testing (pasos para probarlo en local) y repair_brief (vacío si es accept).',
     OUTPUT,
   ].join('\n\n');
