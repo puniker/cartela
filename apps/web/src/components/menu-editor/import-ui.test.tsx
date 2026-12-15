@@ -176,6 +176,15 @@ describe("paso 3 · revisión", () => {
     expect(html).toContain("más de 40 categorías o 400 platos");
   });
 
+  it("la categoría se edita en su cabecera (input inline, sin campo aparte) y los platos llevan cabecera numerada", () => {
+    const html = review();
+    expect(html).toContain('aria-label="Nombre de la categoría"');
+    expect(html).not.toMatch(/<label[^>]*>Nombre de la categoría/);
+    expect(html).toContain("aria-expanded=");
+    expect(html).toContain("Plato 1");
+    expect(html).not.toMatch(/<button[^>]*aria-expanded[^>]*>(?:(?!<\/button>).)*<input/s);
+  });
+
   it("idioma no castellano: avisa de la copia en castellano y de que se activará si no estaba", () => {
     expect(review({ enabledLanguages: ["es"] })).toContain("Activaremos Inglés en tu carta.");
     const active = review({ enabledLanguages: ["es", "en"] });

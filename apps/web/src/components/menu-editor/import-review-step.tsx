@@ -249,50 +249,59 @@ function CategorySection({
   const panelId = `importar-cat-${category.key}-panel`;
   const name = category.name.trim();
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
+  const categoryError = errors?.categories[category.key];
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h3 id={headingId} className="m-0">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={onToggle}
-          className="flex h-12 w-full cursor-pointer items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring"
-        >
-          <Chevron aria-hidden="true" className="size-5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-[17px] font-bold">{name === "" ? "Categoría sin nombre" : name}</span>
+      <div className="flex flex-col gap-1">
+        <div className="flex min-h-12 items-center gap-1 rounded-md bg-muted px-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={open ? `Plegar la categoría «${name}»` : `Desplegar la categoría «${name}»`}
+            onClick={onToggle}
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-border focus-visible:ring-[3px] focus-visible:ring-ring"
+          >
+            <Chevron aria-hidden="true" className="size-5" />
+          </button>
+          <h3 id={headingId} className="m-0 min-w-0 flex-1">
+            <Input
+              id={categoryNameId(category.key)}
+              name={`categoria-${category.key}`}
+              aria-label="Nombre de la categoría"
+              maxLength={TRANSLATION_NAME_MAX_LENGTH}
+              autoComplete="off"
+              placeholder="Categoría sin nombre"
+              value={category.name}
+              aria-invalid={categoryError ? true : undefined}
+              aria-describedby={categoryError ? `${categoryNameId(category.key)}-error` : undefined}
+              className="h-11 bg-card text-[17px] font-bold"
+              onChange={(event) => {
+                const value = event.target.value;
+                onChange((state) => updateCategory(state, category.key, { name: value }));
+              }}
+            />
+          </h3>
           <span className="shrink-0 text-[13px] text-muted-foreground">{dishesLabel(category.dishes.length)}</span>
-        </button>
-      </h3>
-
-      <div id={panelId} hidden={!open} className="flex flex-col gap-4">
-        <div className="flex items-start gap-2">
-          <TextField
-            id={categoryNameId(category.key)}
-            name={`categoria-${category.key}`}
-            label="Nombre de la categoría"
-            maxLength={TRANSLATION_NAME_MAX_LENGTH}
-            autoComplete="off"
-            value={category.name}
-            error={errors?.categories[category.key]}
-            containerClassName="min-w-0 flex-1"
-            onChange={(event) => {
-              const value = event.target.value;
-              onChange((state) => updateCategory(state, category.key, { name: value }));
-            }}
-          />
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="mt-7"
             aria-label={`Quitar la categoría «${name}»`}
             onClick={onRemoveCategory}
           >
             <Trash2Icon aria-hidden="true" />
           </Button>
         </div>
+        {categoryError ? (
+          <p id={`${categoryNameId(category.key)}-error`} className="px-2 text-[13px] font-semibold text-destructive">
+            {categoryError}
+          </p>
+        ) : null}
+      </div>
+
+      <div id={panelId} hidden={!open} className="flex flex-col gap-5">
 
         {category.dishes.map((dish, index) => (
           <DishFieldset
@@ -338,33 +347,34 @@ function DishFieldset({
   const patch = (changes: Parameters<typeof updateDish>[2]) => onChange((state) => updateDish(state, dish.key, changes));
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border bg-card p-4">
+    <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border-2 border-border-strong bg-card p-4 shadow-sm">
       <legend className="sr-only">
         Plato {index + 1} de «{categoryName}»
       </legend>
-      <div className="flex items-start gap-2">
-        <TextField
-          id={dishNameId(dish.key)}
-          name={`plato-${dish.key}`}
-          label="Nombre del plato"
-          maxLength={TRANSLATION_NAME_MAX_LENGTH}
-          autoComplete="off"
-          value={dish.name}
-          error={errors?.name}
-          containerClassName="min-w-0 flex-1"
-          onChange={(event) => patch({ name: event.target.value })}
-        />
+      <div className="-mx-4 -mt-4 flex items-center justify-between gap-2 rounded-t-[6px] border-b bg-primary-soft py-1 pr-2 pl-4">
+        <span aria-hidden="true" className="text-[13px] font-bold tracking-wide text-on-primary-soft uppercase">
+          Plato {index + 1}
+        </span>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="mt-7"
           aria-label={dishName === "" ? "Quitar el plato sin nombre" : `Quitar el plato «${dishName}»`}
           onClick={onRemove}
         >
           <Trash2Icon aria-hidden="true" />
         </Button>
       </div>
+      <TextField
+        id={dishNameId(dish.key)}
+        name={`plato-${dish.key}`}
+        label="Nombre del plato"
+        maxLength={TRANSLATION_NAME_MAX_LENGTH}
+        autoComplete="off"
+        value={dish.name}
+        error={errors?.name}
+        onChange={(event) => patch({ name: event.target.value })}
+      />
 
       <TextAreaField
         id={`importar-descripcion-${dish.key}`}

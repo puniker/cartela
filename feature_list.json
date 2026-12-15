@@ -356,8 +356,19 @@
       "Alérgenos (diseño punto 8): son botones `size-11` de solo icono con flex-wrap, aria-label con el nombre, aria-pressed y Tooltip. Debajo hay una línea de texto con los marcados y «(sugerido por la IA: …)», o «Sin alérgenos marcados». Son los 14 del catálogo, sin cambios en los datos. El test import-ui.test.tsx lo comprueba.",
       "Sin hex sueltos ni `dark:`. Textos y aria-label en castellano.",
       "apps/api/.env.example incluye AI_BASE_URL, AI_API_KEY (vacía) y AI_MODEL. Los tests de API y web usan el proveedor falso, sin llamadas reales.",
-      "Los criterios de API, transaccionalidad, permisos y confirm_replace siguen cubiertos por menu-import.test.ts, que pasa en el gate. Esta iteración no toca esa parte."
+      "Los criterios de API, transaccionalidad, permisos y confirm_replace siguen cubiertos por menu-import.test.ts, que pasa en el gate. Esta iteración no toca esa parte.",
+      "Ronda 4 (revisión humana): import-review-step.tsx. Cabecera de categoría = fila con botón chevron (size-11, aria-expanded, aria-controls), input inline aria-label «Nombre de la categoría» (mismo maxLength, error «Escribe el nombre.» visible bajo la fila), número de platos y botón de quitar; el input no está dentro del botón. Tarjetas de plato con borde-2 border-border-strong, sombra, más separación (gap-5) y cabecera «Plato N» con el botón de quitar. Nuevo test en import-ui.test.tsx.",
+      "pnpm --filter @cartela/web exec tsc --noEmit: limpio; pnpm --filter @cartela/web lint: limpio; pnpm --filter @cartela/web test: 74 ficheros, 1808 tests en verde.",
+      "sh harness/gate.sh con Node 24.21: lint, typecheck y test en verde («✓ gate en verde»).",
+      "Validator independiente: El gate termina en verde y los criterios de la spec quedan cubiertos por los tests de API, shared y web. Los dos ajustes de la revisión están hechos: tarjetas de plato con borde marcado y cabecera «Plato N», y nombre de categoría editable en su cabecera. No he encontrado incumplimientos de las reglas de CLAUDE.md. Hay una discrepancia menor entre el texto de la «Lista para el validator» (punto 9) y el estilo aplicado (borde fuerte, cabecera en primary-soft). No es motivo de revise: es el ajuste visual pedido y design.md ya recoge el cambio del nombre en la cabecera.",
+      "sh harness/gate.sh → lint, typecheck y test OK; «✓ gate en verde»",
+      "git status → solo cambian import-review-step.tsx, import-ui.test.tsx, design.md y feature_list.json en esta ronda; todo pertenece a la feature",
+      "apps/api/.env.example → AI_BASE_URL, AI_API_KEY (vacía) y AI_MODEL sin secreto",
+      "use-cases/menu/import.ts → AuthorizationPolicy.assert(menu:import) en proposal e import; las fotos solo se validan por tamaño, número y tipo real, y no se guardan; la IA se llama desde el servidor con proveedor inyectable (falso en tests)",
+      "import.ts → borrado y creación en una sola ctx.uow.run, filtrado por businessId, sin fusión, con isVisible y isAvailable en true; activa el idioma elegido si faltaba; deleteFilesQuietly va después del commit",
+      "import-review-step.tsx → input de categoría fuera del botón de plegar, con aria-label «Nombre de la categoría», maxLength, error visible y chevron size-11 con aria-expanded y aria-controls; botones de quitar size-11 mediante size=icon",
+      "El diseño no usa hex sueltos ni dark:; los tokens usados existen en globals.css (on-primary-soft aparece 5 veces)"
     ],
-    "notes": "Aceptada en la ronda 2; pendiente de revisión humana."
+    "notes": "Aceptada en la ronda 3; pendiente de revisión humana."
   }
 ]
